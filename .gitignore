@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.env
+.env.*
+
+# Sky's The Limit 2026 GRID starter data: proprietary, must never be committed
+stl-hackathon-2026-grid-starter/
+grid-starter/
+*.zst
+*.jsonl
+*.parquet
+*.sqlite
+*.duckdb
+src/data/*.local.json
+
+# JetBrains local user state (keep .idea/runConfigurations, inspectionProfiles, codeStyles)
+.idea/workspace.xml
+.idea/usage.statistics.xml
+.idea/shelf/
+.idea/tasks.xml
+.superpowers/

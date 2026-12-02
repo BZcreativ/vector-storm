@@ -1,0 +1,62 @@
+[
+  {
+    "id": "opening-tempo",
+    "name": "Opening Tempo",
+    "source": "authored",
+    "phases": [
+      { "startSec": 0, "endSec": 15, "burstIntervalMs": 1100, "angularSpreadDeg": 18, "density": 0.6, "hazardWeights": { "sweepBeam": 0.75, "pulseRing": 0.25 } },
+      { "startSec": 15, "endSec": 40, "burstIntervalMs": 740, "angularSpreadDeg": 34, "density": 1.15, "hazardWeights": { "sweepBeam": 0.6, "pulseRing": 0.4 } },
+      { "startSec": 40, "endSec": 60, "burstIntervalMs": 440, "angularSpreadDeg": 48, "density": 1.65, "hazardWeights": { "sweepBeam": 0.5, "pulseRing": 0.5 } }
+    ]
+  },
+  {
+    "id": "flank-cadence",
+    "name": "Flank Cadence",
+    "source": "authored",
+    "phases": [
+      { "startSec": 0, "endSec": 15, "burstIntervalMs": 1150, "angularSpreadDeg": 20, "density": 0.6, "hazardWeights": { "sweepBeam": 0.8, "pulseRing": 0.2 } },
+      { "startSec": 15, "endSec": 40, "burstIntervalMs": 700, "angularSpreadDeg": 42, "density": 1.2, "hazardWeights": { "sweepBeam": 0.7, "pulseRing": 0.3 } },
+      { "startSec": 40, "endSec": 60, "burstIntervalMs": 430, "angularSpreadDeg": 55, "density": 1.7, "hazardWeights": { "sweepBeam": 0.65, "pulseRing": 0.35 } }
+    ]
+  },
+  {
+    "id": "overdrive-surge",
+    "name": "Overdrive Surge",
+    "source": "authored",
+    "phases": [
+      { "startSec": 0, "endSec": 15, "burstIntervalMs": 1200, "angularSpreadDeg": 15, "density": 0.5, "hazardWeights": { "sweepBeam": 0.65, "pulseRing": 0.35 } },
+      { "startSec": 15, "endSec": 40, "burstIntervalMs": 690, "angularSpreadDeg": 38, "density": 1.25, "hazardWeights": { "sweepBeam": 0.55, "pulseRing": 0.45 } },
+      { "startSec": 40, "endSec": 60, "burstIntervalMs": 420, "angularSpreadDeg": 60, "density": 1.75, "hazardWeights": { "sweepBeam": 0.45, "pulseRing": 0.55 } }
+    ]
+  },
+  {
+    "id": "ring-lattice",
+    "name": "Ring Lattice",
+    "source": "authored",
+    "phases": [
+      { "startSec": 0, "endSec": 15, "burstIntervalMs": 1250, "angularSpreadDeg": 22, "density": 0.5, "hazardWeights": { "sweepBeam": 0.4, "pulseRing": 0.6 } },
+      { "startSec": 15, "endSec": 40, "burstIntervalMs": 760, "angularSpreadDeg": 36, "density": 1.1, "hazardWeights": { "sweepBeam": 0.35, "pulseRing": 0.65 } },
+      { "startSec": 40, "endSec": 60, "burstIntervalMs": 470, "angularSpreadDeg": 50, "density": 1.6, "hazardWeights": { "sweepBeam": 0.35, "pulseRing": 0.65 } }
+    ]
+  },
+  {
+    "id": "cross-beat",
+    "name": "Cross Beat",
+    "source": "authored",
+    "phases": [
+      { "startSec": 0, "endSec": 15, "burstIntervalMs": 1150, "angularSpreadDeg": 25, "density": 0.5, "hazardWeights": { "sweepBeam": 0.7, "pulseRing": 0.3 } },
+      { "startSec": 15, "endSec": 40, "burstIntervalMs": 720, "angularSpreadDeg": 45, "density": 1.15, "hazardWeights": { "sweepBeam": 0.45, "pulseRing": 0.35, "crossfireVector": 0.2 } },
+      { "startSec": 40, "endSec": 60, "burstIntervalMs": 430, "angularSpreadDeg": 65, "density": 1.7, "hazardWeights": { "sweepBeam": 0.4, "pulseRing": 0.35, "crossfireVector": 0.25 } }
+    ]
+  },
+  {
+    "id": "finale-storm",
+    "name": "Finale Storm",
+    "source": "authored",
+    "phases": [
+      { "startSec": 0, "endSec": 15, "burstIntervalMs": 1100, "angularSpreadDeg": 18, "density": 0.55, "hazardWeights": { "sweepBeam": 0.6, "pulseRing": 0.4 } },
+      { "startSec": 15, "endSec": 40, "burstIntervalMs": 680, "angularSpreadDeg": 42, "density": 1.25, "hazardWeights": { "sweepBeam": 0.4, "pulseRing": 0.4, "crossfireVector": 0.2 } },
+      { "startSec": 40, "endSec": 60, "burstIntervalMs": 410, "angularSpreadDeg": 70, "density": 1.85, "hazardWeights": { "sweepBeam": 0.4, "pulseRing": 0.4, "crossfireVector": 0.2 } }
+    ]
+  }
+]
