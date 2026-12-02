@@ -27,7 +27,7 @@ export function AiBrainHud({ snapshot }: AiBrainHudProps) {
   return (
     <aside
       aria-label="AI Brain HUD"
-      className="flex flex-col gap-4 rounded-xl border border-slate-800 bg-[#0A1226]/95 p-4 text-slate-100 shadow-lg w-full lg:w-80"
+      className="flex flex-col gap-4 rounded-xl border border-slate-800 bg-[#0A1226]/95 p-4 text-slate-100 shadow-lg w-full lg:w-80 lg:shrink-0"
     >
       <div className="flex items-center justify-between border-b border-slate-800 pb-3">
         <div>

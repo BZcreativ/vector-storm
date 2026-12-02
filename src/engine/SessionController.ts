@@ -22,6 +22,11 @@ export function parseKioskFlag(search: string): boolean {
   return params.get('kiosk') === '1';
 }
 
+export function parsePerfFlag(search: string): boolean {
+  const params = new URLSearchParams(search);
+  return params.get('perf') === '1';
+}
+
 export function resolveInitialReducedFlash(
   matchMediaFn?: (query: string) => { matches: boolean },
 ): boolean {

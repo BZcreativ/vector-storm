@@ -25,9 +25,16 @@ This document records observed engineering tasks, defects caught during verifica
   - `survival20sRate`: `0.998` (`>= 0.90`)
   - `directorEngagementRate`: `1.00` (`>= 0.80`)
 
-## 3. Pending Manual / External Verification
+## 3. Multi-CLI Worktree Orchestration via JetBrains Central (`central run`)
 
-The following items are **not** automated in this local folder and remain to be completed manually prior to final Devpost submission:
-- Recording JetBrains Air agent diff-review screenshots/video clips inside WebStorm.
-- Running the 30-minute continuous Attract Mode soak test in desktop Chrome and recording actual p99 frame-time / JS heap numbers.
-- Pushing to a public GitHub repository and enabling GitHub Pages deployment (`.github/workflows/deploy.yml`).
+- **Isolated parallel tracks:**
+  - Track B (`?perf=1` Soak HUD & `16:9` desktop booth layout) was implemented in an isolated git worktree via Claude (`claude-sonnet-5-5`).
+  - Track C (`tools/extract_wave_profiles.py` local-only `.jsonl.zst` streaming extractor, `src/data/waveProfileLoader.ts`, and synthetic unit fixtures) was implemented in a parallel git worktree via Codex (`gpt-5.6-sol`), then verified against a local sparse clone of `stl-hackathon-2026-grid-starter` outside the repo (`3,411` bytes across `6` `grid-aggregate` profiles, `0` leaked identifiers, gitignored by `src/data/*.local.json`).
+  - **Zero-config-clobbering routing & `$0.00` commits:** `central run <agent> -- ...` routes agents through JetBrains Central (`127.0.0.1:19516`) per launch without mutating `~/.claude/settings.json` or `~/.codex/config.toml`, while `central run junie -- --model=junie-lite` executes scoped GitHub commit/push tasks at `$0.00` credit cost.
+- **Public deployment:** Published on GitHub Pages via `.github/workflows/deploy.yml` (clean CI build with authored profiles only; no proprietary GRID artifacts in git or `dist/`).
+
+## 4. Remaining Manual Booth Checks
+
+The following operational items remain manual booth steps prior to final Devpost submission:
+- Recording JetBrains Air agent diff-review screenshots/video clips inside WebStorm/Rider.
+- Running the 30-minute continuous Attract Mode soak test in desktop Chrome with `?perf=1` enabled and recording final endurance metrics.

@@ -1,5 +1,5 @@
 import { createBotState, resetBotState, stepBot } from './Bot';
-import { createSimulation, getAuthoredWaveProfiles, resetRun, stepSimulation } from './Simulation';
+import { createSimulation, getAvailableWaveProfiles, resetRun, stepSimulation } from './Simulation';
 
 export interface BalanceMetrics {
   runs: number;
@@ -18,7 +18,7 @@ export function runBalanceSimulation(
 ): BalanceMetrics {
   const simulation = createSimulation();
   const bot = createBotState();
-  const profiles = getAuthoredWaveProfiles();
+  const profiles = getAvailableWaveProfiles();
 
   let clears = 0;
   let survival20s = 0;
@@ -68,7 +68,7 @@ export async function runBalanceSimulationAsync(
 ): Promise<BalanceMetrics> {
   const simulation = createSimulation();
   const bot = createBotState();
-  const profiles = getAuthoredWaveProfiles();
+  const profiles = getAvailableWaveProfiles();
 
   let clears = 0;
   let survival20s = 0;

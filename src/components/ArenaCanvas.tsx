@@ -3,6 +3,7 @@ import { createBotState, resetBotState, stepBot } from '../engine/Bot';
 import { stepSimulation, type InputFrame, type Simulation } from '../engine/Simulation';
 import { computeArenaViewport, screenToWorld, type ArenaViewport } from '../render/Coordinates';
 import { renderFrame } from '../render/Renderer';
+import type { PerfMonitor } from '../utils/perfMonitor';
 import type { HudSnapshot } from './AiBrainHud';
 
 interface ArenaCanvasProps {
@@ -18,6 +19,7 @@ interface ArenaCanvasProps {
   onBlurPause?: () => void;
   onFocusResume?: () => void;
   onTelemetry?: (snapshot: HudSnapshot) => void;
+  perfMonitor?: PerfMonitor;
 }
 
 const FIXED_DT = 1 / 60;
@@ -56,6 +58,7 @@ export function ArenaCanvas({
   onBlurPause,
   onFocusResume,
   onTelemetry,
+  perfMonitor,
 }: ArenaCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const viewportRef = useRef<ArenaViewport>(computeArenaViewport(800, 800, 1));
@@ -77,6 +80,7 @@ export function ArenaCanvas({
     onBlurPause,
     onFocusResume,
     onTelemetry,
+    perfMonitor,
   });
   propsRef.current = {
     mouseFollow,
@@ -90,6 +94,7 @@ export function ArenaCanvas({
     onBlurPause,
     onFocusResume,
     onTelemetry,
+    perfMonitor,
   };
 
   useEffect(() => {
@@ -188,8 +193,13 @@ export function ArenaCanvas({
     let hudTimerMs = 0;
     let prevSimState = simulationRef.current.state;
 
+    let lastPerfNow = -1;
+
     const frame = (now: number) => {
       const sim = simulationRef.current;
+      const perf = propsRef.current.perfMonitor;
+      if (perf && lastPerfNow >= 0) perf.recordFrame(now - lastPerfNow, now);
+      lastPerfNow = now;
       const elapsedSec = Math.min(0.1, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
 

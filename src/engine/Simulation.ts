@@ -1,4 +1,5 @@
 import authoredProfilesJson from '../data/waveProfiles.json';
+import { loadAvailableWaveProfiles } from '../data/waveProfileLoader';
 import {
   createDirectorState,
   recordDirectorDashTick,
@@ -124,6 +125,7 @@ export interface Simulation {
 }
 
 const VALIDATED_PROFILES: WaveProfile[] = validateWaveProfiles(authoredProfilesJson);
+const AVAILABLE_PROFILES = loadAvailableWaveProfiles(VALIDATED_PROFILES);
 
 const TICK_SECONDS = 1 / 60;
 const TICK_MS = 1000 / 60;
@@ -143,6 +145,10 @@ const ADAPTATION_SLOTS = 256;
 
 export function getAuthoredWaveProfiles(): readonly WaveProfile[] {
   return VALIDATED_PROFILES;
+}
+
+export function getAvailableWaveProfiles(): readonly WaveProfile[] {
+  return AVAILABLE_PROFILES;
 }
 
 function createParticle(): ParticleItem {
@@ -630,7 +636,7 @@ export function resetRun(simulation: Simulation, seed: number, options?: ResetRu
   simulation.deferredBeatMs = 0;
   simulation.waveSpawningEnabled = options?.spawnWaves ?? false;
   simulation.activeProfile =
-    VALIDATED_PROFILES.find(profile => profile.id === options?.profileId) ?? VALIDATED_PROFILES[0];
+    AVAILABLE_PROFILES.find(profile => profile.id === options?.profileId) ?? AVAILABLE_PROFILES[0];
   simulation.nextBeatTimerMs = 600;
   simulation.directorAccumMs = 0;
   simulation.dashReadyFlashMs = 0;

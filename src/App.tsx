@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AiBrainHud, type HudSnapshot } from './components/AiBrainHud';
 import { ArenaCanvas, buildHudSnapshot } from './components/ArenaCanvas';
 import { Leaderboard } from './components/Leaderboard';
+import { PerfOverlay } from './components/PerfOverlay';
 import { ResultsScreen } from './components/ResultsScreen';
 import { TitleScreen } from './components/TitleScreen';
 import { buildScoutReport, type ScoutReport } from './engine/ScoutReport';
@@ -11,6 +12,7 @@ import {
   markSessionResultsInput,
   markSessionRunInput,
   parseKioskFlag,
+  parsePerfFlag,
   pauseSessionOnBlur,
   requestKioskFullscreenIfNeeded,
   resolveGlobalKeyAction,
@@ -20,8 +22,9 @@ import {
   startAttractDemo,
   startSessionRun,
 } from './engine/SessionController';
-import { createSimulation, getAuthoredWaveProfiles, type Simulation } from './engine/Simulation';
+import { createSimulation, getAvailableWaveProfiles, type Simulation } from './engine/Simulation';
 import { createAudioSynth, type AudioSynth } from './render/AudioSynth';
+import { createPerfMonitor, type PerfMonitor } from './utils/perfMonitor';
 import { createBoothChannel, getBoothRoute, type BoothChannelAdapter, type BoothRoute } from './utils/boothChannel';
 import {
   clearTodayScores,
@@ -34,7 +37,7 @@ import {
   type ScoreRecord,
 } from './utils/leaderboardStore';
 
-const PROFILES = getAuthoredWaveProfiles();
+const PROFILES = getAvailableWaveProfiles();
 
 function getInitialReducedFlash(): boolean {
   if (typeof window === 'undefined' || !window.matchMedia) {
@@ -60,6 +63,9 @@ export default function App() {
     typeof window !== 'undefined' ? getBoothRoute(window.location.hash) : 'game',
   );
   const kiosk = typeof window !== 'undefined' ? parseKioskFlag(window.location.search) : false;
+  const [perfMonitor] = useState<PerfMonitor | null>(() =>
+    typeof window !== 'undefined' && parsePerfFlag(window.location.search) ? createPerfMonitor() : null,
+  );
 
   const simRef = useRef<Simulation | null>(null);
   if (!simRef.current) {
@@ -339,7 +345,8 @@ export default function App() {
   }
 
   return (
-    <main className="min-h-screen bg-[#060B19] text-slate-100 flex flex-col">
+    <main className="min-h-screen bg-[#060B19] text-slate-100 flex flex-col lg:h-screen lg:overflow-hidden">
+      {perfMonitor && <PerfOverlay monitor={perfMonitor} />}
       <header className="flex items-center justify-between border-b border-slate-900 px-5 py-3">
         <div className="flex items-center gap-3">
           <span className="font-mono text-sm font-black tracking-[0.26em] text-cyan-400">
@@ -379,7 +386,7 @@ export default function App() {
         </div>
       </header>
 
-      <div className="flex-1 flex items-center justify-center p-4 sm:p-6">
+      <div className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-2 lg:min-h-0">
         {gameState === 'TITLE' && (
           <TitleScreen
             kiosk={kiosk}
@@ -407,8 +414,9 @@ export default function App() {
 
         {(gameState === 'PLAYING' || gameState === 'PAUSED' || gameState === 'OUTRO' || gameState === 'ATTRACT') && (
           <div className="relative flex w-full max-w-6xl flex-col items-center justify-center gap-5 lg:flex-row lg:items-stretch">
-            <div className="relative h-[76vh] w-full max-w-[76vh] aspect-square">
+            <div className="relative w-full max-w-[76vh] aspect-square lg:h-[calc(100vh-5.5rem)] lg:max-h-[820px] lg:w-auto lg:max-w-none lg:shrink-0">
               <ArenaCanvas
+                perfMonitor={perfMonitor ?? undefined}
                 simulationRef={simulationRef}
                 mouseFollow={mouseFollow}
                 reducedFlash={reducedFlash}
