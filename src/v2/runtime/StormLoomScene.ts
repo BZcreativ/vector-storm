@@ -25,7 +25,12 @@ import {
   triggerGrazePulse,
 } from './Choreography';
 import {createLiveHazards3D} from './LiveHazards3D';
-import {computeStormEscalation, type QualityMode, worldToLogicalClamped} from './v2Flags';
+import {
+  computeRenderPixelRatio,
+  computeStormEscalation,
+  type QualityMode,
+  worldToLogicalClamped,
+} from './v2Flags';
 
 export interface SceneRenderStats {
   drawCalls: number;
@@ -120,11 +125,10 @@ export function createStormLoomScene(
     antialias: true,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-  renderer.setSize(
-    container.clientWidth || window.innerWidth || 1280,
-    container.clientHeight || window.innerHeight || 720,
-  );
+  const width = container.clientWidth || window.innerWidth || 1280;
+  const height = container.clientHeight || window.innerHeight || 720;
+  renderer.setPixelRatio(computeRenderPixelRatio(window.devicePixelRatio || 1, width, height));
+  renderer.setSize(width, height);
   renderer.domElement.style.display = 'block';
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
@@ -143,8 +147,6 @@ export function createStormLoomScene(
   const studioEnv = createStudioEnvironment(renderer);
   scene.environment = studioEnv;
 
-  const width = container.clientWidth || window.innerWidth || 1280;
-  const height = container.clientHeight || window.innerHeight || 720;
   const camera = new THREE.PerspectiveCamera(
     GAMEPLAY_CAMERA.fov,
     width / Math.max(1, height),
@@ -415,6 +417,7 @@ export function createStormLoomScene(
     const safeH = Math.max(1, h);
     camera.aspect = safeW / safeH;
     camera.updateProjectionMatrix();
+    renderer.setPixelRatio(computeRenderPixelRatio(window.devicePixelRatio || 1, safeW, safeH));
     renderer.setSize(safeW, safeH);
   };
 

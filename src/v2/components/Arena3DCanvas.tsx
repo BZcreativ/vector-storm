@@ -141,7 +141,7 @@ export function Arena3DCanvas({
       const code = event.code;
       keysRef.current.add(code);
       if (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight') {
-        dashQueuedRef.current = true;
+        dashQueuedRef.current = simulationRef.current.state !== 'PAUSED';
       }
       if (
         code === 'KeyW' ||
@@ -176,7 +176,7 @@ export function Arena3DCanvas({
 
     const onPointerDown = (event: PointerEvent) => {
       if (event.button === 0) {
-        dashQueuedRef.current = true;
+        dashQueuedRef.current = simulationRef.current.state !== 'PAUSED';
         propsRef.current.onUserActivity?.();
         if (simulationRef.current.state === 'PLAYING') {
           propsRef.current.onPlayerInputInRun?.();
@@ -229,6 +229,9 @@ export function Arena3DCanvas({
         resetBotState(botRef.current);
       }
       prevSimState = sim.state;
+      if (sim.state === 'PAUSED') {
+        dashQueuedRef.current = false;
+      }
 
       if (
         !propsRef.current.pausedByOverlay &&

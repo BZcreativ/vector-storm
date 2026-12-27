@@ -4,6 +4,12 @@ import { ARENA_LOGICAL_SIZE, WORLD_UNITS_PER_LOGICAL } from '../explorations/pal
 export type RendererMode = '3d' | '2d';
 export type QualityMode = 'full' | 'perf';
 
+const MAX_RENDER_PIXELS = 1920 * 1080;
+
+export function computeRenderPixelRatio(devicePixelRatio: number, width: number, height: number): number {
+  return Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(MAX_RENDER_PIXELS / (width * height)));
+}
+
 export function parseRendererMode(search: string): RendererMode {
   const params = new URLSearchParams(search);
   return params.get('renderer')?.toLowerCase() === '2d' ? '2d' : '3d';

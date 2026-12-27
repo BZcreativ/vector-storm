@@ -14,6 +14,7 @@ interface PrecisionHudProps {
   onToggleQuality: () => void;
   onToggleMute: () => void;
   onRestart: () => void;
+  onPause?: () => void;
 }
 
 export function PrecisionHud({
@@ -27,6 +28,7 @@ export function PrecisionHud({
   onToggleQuality,
   onToggleMute,
   onRestart,
+  onPause,
 }: PrecisionHudProps) {
   const remainingSec = Math.max(0, 60 - hud.runTimeMs / 1000);
   const instabilityPct = Math.round(computeStormEscalation(hud.runTimeMs, hud.phase) * 100);
@@ -45,7 +47,7 @@ export function PrecisionHud({
       <div className="absolute bottom-4 right-4 h-4 w-4 border-b-2 border-r-2 border-[#E8E3D8]/75" />
 
       {/* Top Left: Title & Controls Pill */}
-      <div className="pointer-events-auto absolute left-7 top-6 flex flex-col gap-1.5 border border-[#E8E3D8]/22 bg-[#11151B]/85 px-3.5 py-2 backdrop-blur-sm">
+      <div className="pointer-events-auto absolute left-7 top-6 flex flex-col gap-1.5 border border-[#E8E3D8]/22 bg-[#11151B]/85 px-3.5 py-2">
         <div className="flex items-center gap-2 text-[10px] tracking-[0.24em] text-[#A99BCB]">
           <span className="font-bold text-[#E8E3D8]">VECTOR STORM</span>
           <span>// {headerLabel}</span>
@@ -58,14 +60,32 @@ export function PrecisionHud({
         <div className="flex items-center gap-2 text-[10px]">
           <button
             type="button"
-            onClick={onRestart}
+            onClick={event => {
+              onRestart();
+              event.currentTarget.blur();
+            }}
             className="border border-[#E8E3D8]/30 px-2 py-0.5 text-[#E8E3D8]/85 hover:bg-[#E8E3D8]/10"
           >
             RESTART (R)
           </button>
+          {onPause && (
+            <button
+              type="button"
+              onClick={event => {
+                onPause();
+                event.currentTarget.blur();
+              }}
+              className="border border-[#E8E3D8]/30 px-2 py-0.5 text-[#E8E3D8]/85 hover:bg-[#E8E3D8]/10"
+            >
+              PAUSE (P)
+            </button>
+          )}
           <button
             type="button"
-            onClick={onToggleMute}
+            onClick={event => {
+              onToggleMute();
+              event.currentTarget.blur();
+            }}
             aria-label="Toggle Mute"
             className="border border-[#E8E3D8]/30 px-2 py-0.5 text-[#E8E3D8]/85 hover:bg-[#E8E3D8]/10"
           >
@@ -73,7 +93,10 @@ export function PrecisionHud({
           </button>
           <button
             type="button"
-            onClick={onToggleQuality}
+            onClick={event => {
+              onToggleQuality();
+              event.currentTarget.blur();
+            }}
             className="border border-[#A99BCB]/45 px-2 py-0.5 text-[#A99BCB] hover:bg-[#A99BCB]/15"
           >
             {qualityMode === 'full' ? 'QUALITY: FULL' : 'QUALITY: PERF'}
@@ -82,7 +105,7 @@ export function PrecisionHud({
       </div>
 
       {/* Top Center: Large Readable Survival Window Countdown + Phase */}
-      <div className="absolute left-1/2 top-5 -translate-x-1/2 flex flex-col items-center border border-[#E8E3D8]/22 bg-[#11151B]/85 px-5 py-1.5 backdrop-blur-sm">
+      <div className="absolute left-1/2 top-5 -translate-x-1/2 flex flex-col items-center border border-[#E8E3D8]/22 bg-[#11151B]/85 px-5 py-1.5">
         <div className="flex items-center gap-3 text-[10px] tracking-[0.26em] text-[#E8E3D8]/70">
           <span>{hud.phase}</span>
           <span className="h-[1px] w-5 bg-[#E8E3D8]/35" />
@@ -106,7 +129,7 @@ export function PrecisionHud({
       </div>
 
       {/* Top Right: Score, Clutch, Shields, Dash */}
-      <div className="absolute right-7 top-6 flex items-start gap-6 border border-[#E8E3D8]/22 bg-[#11151B]/85 px-4 py-2 text-right backdrop-blur-sm">
+      <div className="absolute right-7 top-6 flex items-start gap-6 border border-[#E8E3D8]/22 bg-[#11151B]/85 px-4 py-2 text-right">
         <div>
           <div className="text-[10px] tracking-[0.22em] text-[#E8E3D8]/55">CLUTCH</div>
           <div className="text-xl font-bold tabular-nums text-[#D4F36A]">
@@ -145,7 +168,7 @@ export function PrecisionHud({
       </div>
 
       {/* Bottom Right: Compact 5x5 AI Director Threat Caliper */}
-      <div className="absolute bottom-7 right-7 flex items-end gap-3 border border-[#E8E3D8]/22 bg-[#11151B]/85 px-3 py-2.5 backdrop-blur-sm">
+      <div className="absolute bottom-7 right-7 flex items-end gap-3 border border-[#E8E3D8]/22 bg-[#11151B]/85 px-3 py-2.5">
         <div className="flex flex-col gap-0.5 text-right">
           <div className="text-[9px] tracking-[0.24em] text-[#A99BCB]">
             AI DIRECTOR // ADAPTS {hud.adaptationsTriggered}
@@ -182,7 +205,7 @@ export function PrecisionHud({
 
       {/* Bottom Left (when ?perf=1): offset beside PerfOverlay so zero overlap */}
       {perfEnabled && (
-        <div className="absolute bottom-3 left-44 border border-[#E8E3D8]/20 bg-[#11151B]/85 px-3 py-1.5 text-[10px] tracking-[0.14em] text-[#E8E3D8]/75 backdrop-blur-sm">
+        <div className="absolute bottom-3 left-44 border border-[#E8E3D8]/20 bg-[#11151B]/85 px-3 py-1.5 text-[10px] tracking-[0.14em] text-[#E8E3D8]/75">
           <span>DRAWS {renderStats.drawCalls}</span>
           <span className="mx-2 text-[#E8E3D8]/30">|</span>
           <span>TRIS {(renderStats.triangles / 1000).toFixed(1)}k</span>
@@ -193,7 +216,7 @@ export function PrecisionHud({
 
       {/* Attract Mode Banner */}
       {hud.isAttract && (
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 border border-[#D4F36A]/55 bg-[#11151B]/90 px-5 py-2 text-xs font-bold tracking-[0.22em] text-[#D4F36A] backdrop-blur-sm">
+        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 border border-[#D4F36A]/55 bg-[#11151B]/90 px-5 py-2 text-xs font-bold tracking-[0.22em] text-[#D4F36A]">
           ATTRACT DEMO — MOVE ANY KEY OR CLICK TO PLAY
         </div>
       )}

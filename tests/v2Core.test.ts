@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createSimulation, resetRun, stepSimulation } from '../src/engine/Simulation';
 import { logicalToWorldX, logicalToWorldZ } from '../src/v2/explorations/palette';
 import {
+  computeRenderPixelRatio,
   computeStormEscalation,
   parseQualityMode,
   parseRendererMode,
@@ -19,6 +20,12 @@ describe('VECTOR STORM V2 core runtime helpers', () => {
     expect(parseQualityMode('?quality=perf')).toBe('perf');
     expect(parseQualityMode('?perfMode=perf')).toBe('perf');
     expect(parseQualityMode('?perf=1')).toBe('full');
+  });
+
+  it('caps renderer pixel ratio to the display pixel budget', () => {
+    expect(computeRenderPixelRatio(1, 1920, 1080)).toBe(1);
+    expect(computeRenderPixelRatio(1, 3840, 2160)).toBe(0.5);
+    expect(computeRenderPixelRatio(3, 800, 600)).toBe(1.5);
   });
 
   it('round-trips logical <-> world coordinates and clamps outside points to [0, 800]', () => {

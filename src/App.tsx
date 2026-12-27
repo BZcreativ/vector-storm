@@ -549,7 +549,9 @@ export default function App() {
           }}
           onFocusResume={() => {
             resumeSessionOnFocus(sessionRef.current, simulationRef.current);
-            audioRef.current?.setPaused(false);
+            if (!sessionRef.current.manualPause) {
+              audioRef.current?.setPaused(false);
+            }
             setGameState(simulationRef.current.state);
           }}
           onWebGLUnavailable={() => setRendererMode('2d')}
@@ -574,22 +576,49 @@ export default function App() {
               });
             }}
             onRestart={() => launchRun(true)}
+            onPause={gameState === 'PLAYING' ? togglePause : undefined}
           />
         )}
 
         {gameState === 'PAUSED' && (
-          <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#11151B]/72 backdrop-blur-sm">
+          <div
+            role="dialog"
+            aria-label="Paused menu"
+            className="fixed inset-0 z-20 flex items-center justify-center bg-[#11151B]/80"
+          >
             <div className="border border-[#E8E3D8]/35 bg-[#11151B]/95 px-8 py-6 text-center font-mono">
-              <div className="text-2xl font-black tracking-[0.26em] text-[#E8E3D8]">PAUSED</div>
-              <p className="mt-2 text-xs text-[#A99BCB]">
-                Refocus window to resume · Press R for instant restart
-              </p>
+              <h2 className="text-2xl font-black tracking-[0.26em] text-[#E8E3D8]">PAUSED</h2>
+              <div className="mt-5 flex flex-wrap justify-center gap-3">
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={togglePause}
+                  className="bg-[#D4F36A] px-4 py-2 text-sm font-black text-[#11151B] hover:bg-[#D4F36A]/85"
+                >
+                  RESUME
+                </button>
+                <button
+                  type="button"
+                  onClick={() => launchRun(true)}
+                  className="border border-[#E8E3D8]/35 px-4 py-2 text-sm font-semibold text-[#E8E3D8] hover:bg-[#E8E3D8]/10"
+                >
+                  RESTART (R)
+                </button>
+                <button
+                  type="button"
+                  onClick={quitToTitle}
+                  className="border border-[#E8E3D8]/35 px-4 py-2 text-sm font-semibold text-[#E8E3D8] hover:bg-[#E8E3D8]/10"
+                >
+                  QUIT TO MENU
+                </button>
+              </div>
+              <p className="mt-2 text-xs text-[#A99BCB]">Esc or P to resume</p>
             </div>
           </div>
         )}
 
         {gameState === 'TITLE' && (
-          <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#11151B]/45 p-6 backdrop-blur-[2px]">
+          <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#11151B]/60 p-6">
             <div className="flex w-full max-w-5xl flex-col gap-3">
               <div className="flex items-center justify-between border border-[#E8E3D8]/25 bg-[#11151B]/88 px-4 py-2 font-mono text-xs">
                 <span className="tracking-[0.26em] text-[#D4F36A]">
@@ -620,7 +649,7 @@ export default function App() {
         )}
 
         {gameState === 'RESULTS' && resultsElement && (
-          <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#11151B]/72 p-6 backdrop-blur-sm">
+          <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#11151B]/80 p-6">
             {resultsElement}
           </div>
         )}
