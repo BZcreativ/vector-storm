@@ -2,21 +2,21 @@
 
 **Built for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026 — Category 3 (Event Mini Game)**
 
-VECTOR STORM V2 is a 60-second **procedural 3D survival arcade experience** designed for Cloud9 event booths and instant browser play. Players inhabit **THE SPATIAL INSTRUMENT** — an original kinetic sculpture of counter-rotating Porcelain and Brushed-Metal gimbal rings, a central Gyroscopic Storm Core, perimeter monolith piers, and tensioned Mineral-Violet energy filaments — while facing an **Adaptive Rule-Based AI Director** that reacts live to movement habits and generates a motivating post-run **Scout Report**.
+VECTOR STORM V2 is a 60-second **procedural 3D survival arcade experience** designed for Cloud9 event booths and instant browser play. Players inhabit **THE SPATIAL INSTRUMENT** — an original kinetic sculpture of counter-rotating dark-metal gimbal rings with inlaid light channels, a central Gyroscopic Storm Core, perimeter monolith piers, and tensioned Mineral-Violet energy filaments above a storm backdrop — while facing an **Adaptive Rule-Based AI Director** that reacts live to movement habits, **shows its read of you on the arena floor**, and generates a motivating post-run **Scout Report**.
 
 ## Features
 
 - **Playable 3D Spectacle + Exact `y = 0` Fairness:**
   - Powered by procedural **Three.js** geometry, six-colour **translucent mineral glass** perimeter rails (`#FF3B30`, `#A855F7`, `#20D6C7`, `#315BFF`) & locked outer Ring 2 segments (`#20E878`, `#FF8A24`) with reactive graze/Overdrive crystal bevel pulses, custom GLSL Fresnel & `fwidth`-antialiased SDF shaders, procedural `PMREMGenerator` studio lighting, and zero external models/HDRIs/textures.
   - **Six Playable Geometric Chambers (`?arena=square|circle|hexagon|triangle|ellipsoid|cone`):** Selectable live on the Title Screen (`01 Square Loom`, `02 Orbital Ring`, `03 Hex Prism`, `04 Delta Apex`, `05 Ellipsoid Vault`, `06 Vortex Cone`) with shared pure boundary & fairness solver math (`src/engine/ArenaShape.ts`) across both 3D and 2D renderers.
-  - Preserves 100% of v1's deterministic 60 Hz simulation (`src/engine/*`), `16×16` escape-path fairness solver, and grounded `y = 0` collision footprints (`?renderer=2d` or automatic WebGL fallback restores the v1 Canvas 2D renderer, tagged `v1.0.0`).
+  - Runs on the same deterministic 60 Hz simulation (`src/engine/*`), `16×16` escape-path fairness solver, and grounded `y = 0` collision footprints as the Canvas 2D renderer (`?renderer=2d` or automatic WebGL fallback). Beams and Pulse Rings are drawn at their true lethal width.
   - Supports **FULL** (`PCFShadowMap`, instanced vernier tick ladders, translucent Fresnel membrane sails, 12-slot ink dash streaks) and **PERF** (`?quality=perf` or live HUD toggle — shadowless, simplified shaders/meshes while keeping every collision footprint unchanged).
-  - Measured at `1920×1080` (`Intel(R) UHD Graphics D3D11 ANGLE`): **`177.4 FPS`** (`5.64 ms` avg) in `FULL` mode and **`240.0 FPS`** (`3.28 ms` avg) in `PERF` mode with zero console/WebGL errors.
+  - **60+ FPS** average at `1920×1080` on an Intel UHD laptop (headless Microsoft Edge, whole page): `64–96 FPS` in `FULL` mode and `84–120 FPS` in `PERF` mode across test sessions, Overdrive included for `FULL`.
 - **Booth Visitor Funnel (`10m → 3m → 3s → 10s → 60s`):**
-  - **10 m Attraction & 3 s Curb Onboarding:** Counter-rotating gimbals & gyro core pulse continuously while an illuminated 3-segment Porcelain curb engraving (`01 // MOVE · 02 // PHASE DASH · 03 // SURVIVE 60 SECONDS`) fades out automatically on the player's first input.
+  - **10 m Attraction & 3 s Curb Onboarding:** Counter-rotating gimbals & gyro core pulse continuously while an illuminated 3-segment curb engraving (`01 // MOVE · 02 // PHASE DASH · 03 // SURVIVE 60 SECONDS`) fades out automatically on the player's first input.
   - **Non-Blocking `1.1 s` Run-Start & `<200 ms` `R` Instant Restart:** Title Play runs a choreographed gimbal snap and `y = 0` spawn ripple; pressing `R` skips all tweens in 1 frame.
-  - **60-Second Match Arc:** `0:00–0:15` Warmup, `0:15–0:40` Patterns, `0:40–0:60` Overdrive + `50s–60s` gimbal alignment & plumb-weight convergence climax, followed by distinct `STORM CLEARED` (concentric gimbal solve) and `SHIELDS DOWN` (brief visual `0.25x` slow-mo & unbalanced ring wobble) outros.
-- **Living Adaptive AI Director (`10 Hz`):** Tracks a 5×5 exponential-decay occupancy heatmap (`3.0 s` half-life) and counters `CORNER CAMPER`, `CENTER HUGGER`, `EDGE SKIRTER`, and `DASH SPAMMER` both on the `y = 0` deck and through elevated (`y > 1.5`) Mineral Violet environmental reactions.
+  - **60-Second Match Arc:** `0:00–0:15` Warmup, `0:15–0:40` Patterns, `0:40–0:60` Overdrive + `50s–60s` gimbal alignment & plumb-weight convergence climax, followed by distinct `STORM CLEARED` (concentric gimbal solve) and `SHIELDS DOWN` (impact freeze, then the ship breaks into 3D shards with a shockwave) outros.
+- **Living Adaptive AI Director (`10 Hz`):** Tracks a 5×5 exponential-decay occupancy heatmap (`3.0 s` half-life) and counters `CORNER CAMPER`, `CENTER HUGGER`, `EDGE SKIRTER`, and `DASH SPAMMER` in plain sight: a violet heatmap of your habits glows on the deck, brackets mark the targeted cells, and a floor callout names the habit and the counter (`CORNER CAMP DETECTED / COUNTER: FLANK BEAM`), alongside elevated Mineral Violet reactions.
 - **Personal Bests & Deterministic Coaching Loop:** Tracks daily booth PBs (`vectorstorm.pb.v1`), awards achievement tags (`NEW PERSONAL BEST`, `STORM SOLVED`, `GHOST STEP`, `BEAM PHASER`, `CLUTCH 3x+`, `UNPREDICTABLE`), and surfaces one prioritized actionable coaching line via `Coaching.ts` on the **Results Scout Report**.
 - **Booth-Ready Operation (`?kiosk=1`, `?perf=1`, `?quality=perf`, `?renderer=2d`):**
   - `100%` client-side offline static bundle (no CDNs, no remote APIs, no external audio/sprite files).
@@ -32,7 +32,7 @@ VECTOR STORM V2 is a 60-second **procedural 3D survival arcade experience** desi
 | :--- | :--- |
 | Move | `WASD` / `Arrow Keys` (or toggle **Mouse Follow** on Title) |
 | Phase Dash (`180 ms` i-frames) | `Space` / `Shift` / `Left Click` |
-| Pause / Resume | `Esc` / `P` |
+| Pause menu (Resume / Restart / Quit to Menu) | `Esc` / `P` or the HUD **PAUSE** button |
 | Instant Restart | `R` (disabled while typing initials) |
 | Mute / Unmute | `M` or top-right button |
 | Initials Entry | `A–Z` / `0–9`, `Arrow Keys`, `Backspace`, `Enter` to save, `Esc` to skip |
