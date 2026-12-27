@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildScoutReport } from '../src/engine/ScoutReport';
 import { createSimulation } from '../src/engine/Simulation';
-import { buildCoachingLine, computeRunBadges } from '../src/engine/Coaching';
+import { buildCoachingLine, computeRunBadges, computeStormGrade } from '../src/engine/Coaching';
 import type { ScoutReport } from '../src/engine/ScoutReport';
 import type { PersonalBestRecord } from '../src/utils/personalBestStore';
 
@@ -55,5 +55,16 @@ describe('run badges', () => {
   it('excludes badges below thresholds and null closest call', () => {
     expect(computeRunBadges({ ...base, scoutRead: 'CENTER HUGGER', closestCallU: null, phaseThroughs: 2, peakMultiplier: 2.99 })).toEqual([]);
     expect(computeRunBadges({ ...base, scoutRead: 'CENTER HUGGER', closestCallU: 12 })).toEqual([]);
+  });
+});
+
+describe('storm grade', () => {
+  it('needs a clear for S, rewards early dodging and copes with an empty run', () => {
+    const clear = { ...base, cleared: true, survivalMs: 60000, avgDodgeLeadMs: 400, adaptationsTriggered: 2, adaptationsSurvived: 2 };
+    expect(computeStormGrade(clear)).toBe('S');
+    expect(computeStormGrade({ ...clear, cleared: false })).toBe('A');
+    expect(computeStormGrade({ ...clear, avgDodgeLeadMs: 0 })).toBe('A');
+    expect(computeStormGrade({ ...clear, cleared: false, survivalMs: 15000, avgDodgeLeadMs: 267, adaptationsSurvived: 0 })).toBe('D');
+    expect(computeStormGrade(buildScoutReport(createSimulation()))).toBe('D');
   });
 });

@@ -1,16 +1,41 @@
-# Devpost Submission Draft — VECTOR STORM
+# Devpost Submission Draft: VECTOR STORM
 
-**Category:** Category 3 — Event Mini Game
+**Category:** Category 3, Event Mini Game
 
 ## Text Description
 
-**VECTOR STORM** is a 60-second 3D procedural survival arcade game (**THE SPATIAL INSTRUMENT**) built for Cloud9 event booths and zero-friction browser play. Players choose among **six selectable translucent geometric chambers** (`Square Loom`, `Orbital Ring`, `Hex Prism`, `Delta Apex`, `Ellipsoid Vault`, `Vortex Cone`) framed by six distinct translucent illuminated mineral crystal segments (`#FF3B30`, `#A855F7`, `#20D6C7`, `#315BFF` square/curved rails plus locked outer Ring 2 Volt Green `#20E878` & Amber Orange `#FF8A24` arcs), counter-rotating gimbal rings, a central Gyroscopic Storm Core, perimeter monolith piers, and tensioned Mineral-Violet energy filaments. Moving with `WASD`/Arrows (or 3D raycast Mouse Follow) and pressing `Space`/Click to Phase Dash (`180 ms` i-frames) through grounded Sweep Beams, Pulse Rings, and Crossfire Vectors, players face an **Adaptive Rule-Based AI Director** that tracks a 5×5 movement heatmap at `10 Hz` and triggers elevated environmental reactions (`Corner Camper`, `Center Hugger`, `Edge Skirter`, `Dash Spammer`) paired with an offline **17-stem studio soundscape & AI Director voice callout pack** plus dynamic low-pass chamber drone. Every run closes with a **Scout Report** measuring closest call, average dodge lead time, arena coverage, daily Personal Best tracking, and one deterministic coaching opportunity — alongside kiosk attract mode (`?kiosk=1`), `?perf=1` soak diagnostics (`177.4 FPS` FULL / `240.0 FPS` PERF at `1920×1080`), `FULL`/`PERF` GPU scaling, v1 2D fallback (`?renderer=2d`), and an offline second-monitor `#/leaderboard` synced via `BroadcastChannel` and `localStorage`.
+**Survive 60 seconds against an AI Director that learns your moves.**
 
-### JetBrains Tools Used
-- **WebStorm (with JetBrains MCP):** Primary TypeScript, React, Vite, Three.js, GLSL, and Vitest IDE — used via native MCP `analyze_calls` call-hierarchy inspection, `lint_files` (`0` warnings), `optimize_imports`, and `execute_run_configuration` (`Vitest Suite`).
-- **JetBrains Rider (with JetBrains MCP):** Used in parallel for Milestone 3 replay systems (`personalBestStore.ts`, deterministic `Coaching.ts`, Spatial Instrument UI components, and Vitest suites), running `Balance Sim 500x` via `.idea/runConfigurations`, documentation maintenance, and organizing reviewable VCS changelists.
-- **Junie & JetBrains Central CLI (`central run`):** Scoped `junie-lite` commits and multi-model Claude Opus 5.5 reviews governed by `.junie/guidelines.md`.
+VECTOR STORM is a 3D arcade game made for a Cloud9 event booth. A visitor walks up, presses Enter and is playing at once. One minute later they have a score, a grade and a reason to try again.
+
+### How it plays
+
+- **Two controls.** Move with WASD or the arrow keys. Dash with Space or a click.
+- **Risk pays.** Pass close to a beam, or dash straight through it, and your score multiplier climbs.
+- **The Director answers you.** It maps where you spend your time and spots four habits: camping in corners, hugging the center, skirting the edge and overusing dash. The map lights up on the arena floor, the Director names your habit, then sends a pattern made to break it.
+- **It stays fair.** Each pattern is checked for an escape route before it can appear.
+- **Every run teaches something.** The results screen gives one Storm grade from S to D, shows how many milliseconds early you left the beams, and offers one tip for the next run.
+
+### Made for a booth
+
+- **Works without Wi-Fi.** The game makes no network calls to other services while it runs.
+- **Live second screen.** Open the leaderboard on another monitor to show today's top ten, the current player's score and what the Director sees. A new high score takes over the whole screen.
+- **Runs itself.** Kiosk mode (`?kiosk=1`) plays a demo when nobody is there and resets cleanly for the next visitor.
+- **Comfort options.** Reduced flash, mute, mouse steering and a lighter 3D mode are one click away.
+- **Six arenas** give returning players something new.
+
+We measured 60+ FPS at 1920x1080 on integrated Intel graphics.
+
+The Director is adaptive rule-based AI. It is not machine learning, and nothing about the player leaves the machine.
+
+### JetBrains tools used
+
+- **WebStorm:** main editor for the TypeScript, React and Three.js code, with its built-in MCP server used for call analysis, code checks and running the test suite.
+- **Rider:** used for the replay features (personal best and coaching) and for running the 500-game balance simulation from a shared run configuration.
+- **Junie:** implemented and committed changes under the project rules in `.junie/guidelines.md`. `AI_SHOWCASE.md` tells the full workflow story, including how Claude Code reviewed and prototyped work that Junie then applied.
 
 ## Methodology Summary
 
-VECTOR STORM enforces a strict one-way boundary between a pure, deterministic `60 Hz` TypeScript simulation core (`src/engine/`, including exact convex/curved chamber clamping & shape-aware fairness masking in `ArenaShape.ts`) and its presentation layer (`src/v2/` Three.js `MeshPhysicalMaterial` translucent mineral glass shaders, baked `aEdge` bevel rims, 1-draw-call floor spill, `fwidth`-antialiased `y = 0` SDF hazards, pre-allocated 64-slot pools, and `src/render/AudioSynth.ts` hybrid 17-stem offline sample/voice + Web Audio synthesis). Every wave beat and AI Director counter-beat is validated by a `16×16` time-expanded escape-path solver (`WaveSpawner.ts`) before spawning and verified across 500 simulated 60-second runs (`tests/balanceSim.test.ts`). The production build bundles zero external runtime URLs or remote dependencies and only hand-authored wave profiles (`src/data/waveProfiles.json`), while `tools/extract_wave_profiles.py` provides an optional local-only `.jsonl.zst` streaming extractor strictly excluded from version control.
+The game rules live in a small TypeScript engine that runs at a fixed 60 steps per second and always gives the same result from the same seed. Drawing and sound sit outside it and cannot change the outcome. That split let us simulate 500 full games as an automated test: it found no unfair patterns, and the test bot clears about 42% of runs.
+
+An escape-route check examines each wave and each Director response before it appears. The wave patterns that ship with the game are written by hand. An optional local tool can study match recordings, but no match data is included in the repository or the game.

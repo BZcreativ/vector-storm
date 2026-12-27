@@ -45,3 +45,19 @@ export function computeRunBadges(report: ScoutReport, isNewPb = false): RunBadge
   if (report.scoutRead === 'UNPREDICTABLE GHOST') badges.push('UNPREDICTABLE');
   return badges;
 }
+
+export type StormGrade = 'S' | 'A' | 'B' | 'C' | 'D';
+
+/** One shareable skill grade: 60 pts survival, 20 pts early dodging (400 ms = full), 20 pts adaptations beaten. */
+export function computeStormGrade(report: ScoutReport): StormGrade {
+  const survival = Math.min(1, report.survivalMs / 60_000) * 60;
+  const lead = Math.min(1, (report.avgDodgeLeadMs ?? 0) / 400) * 20;
+  const adapted =
+    report.adaptationsTriggered > 0 ? (report.adaptationsSurvived / report.adaptationsTriggered) * 20 : 0;
+  const points = survival + lead + adapted;
+  if (report.cleared && points >= 90) return 'S';
+  if (points >= 75) return 'A';
+  if (points >= 55) return 'B';
+  if (points >= 30) return 'C';
+  return 'D';
+}

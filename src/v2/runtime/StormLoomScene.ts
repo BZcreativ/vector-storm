@@ -33,6 +33,8 @@ import {
   worldToLogicalClamped,
 } from './v2Flags';
 
+const VICTORY_MS = 3600;
+
 export interface SceneRenderStats {
   drawCalls: number;
   triangles: number;
@@ -277,6 +279,12 @@ export function createStormLoomScene(
   let visualElapsedSec = 0;
   let lastCurbStage: 0 | 1 | 2 | 3 = 3;
   let prevSimState: Simulation['state'] = 'TITLE';
+  let prevPhase: Simulation['phase'] = 'WARMUP';
+  let viewW = width;
+  let viewH = height;
+  let menuShift = 1; // 1 = arena slid right behind a menu, 0 = centred for play
+  let overdriveMs = Infinity; // time since OVERDRIVE began
+  let victoryMs = Infinity; // time since STORM CLEARED
   let cameraOverride: {
     pos: [number, number, number];
     target: [number, number, number];
@@ -321,6 +329,7 @@ export function createStormLoomScene(
 
     if (simulation.state === 'OUTRO' && prevSimState !== 'OUTRO') {
       startChoreographyOutro(choreo, simulation.cleared ? 'cleared' : 'failed');
+      if (simulation.cleared) victoryMs = 0;
     } else if (
       (simulation.state === 'TITLE' || simulation.state === 'RESULTS') &&
       prevSimState === 'OUTRO'
@@ -328,6 +337,12 @@ export function createStormLoomScene(
       choreo.outroMode = 'none';
     }
     prevSimState = simulation.state;
+
+    overdriveMs += dtSec * 1000;
+    victoryMs += dtSec * 1000;
+    if (simulation.phase === 'OVERDRIVE' && prevPhase !== 'OVERDRIVE') overdriveMs = 0;
+    prevPhase = simulation.phase;
+    if (simulation.state === 'PLAYING') victoryMs = Infinity;
 
     const sample = sampleChoreography(choreo, simulation.runTimeMs);
     const timeScale = reducedFlash ? 1 : sample.visualTimeScale;
@@ -382,12 +397,15 @@ export function createStormLoomScene(
       spawnRippleMesh.scale.setScalar(rScale);
       spawnRippleMat.color.setHex(PALETTE.VOLT_LIME);
       spawnRippleMat.opacity = (1 - sample.spawnRipple) * 0.72;
-    } else if (sample.curbPulse > 0.02 && !reducedFlash) {
+    } else if ((overdriveMs < 900 || victoryMs < VICTORY_MS) && !reducedFlash) {
+      // One shockwave as OVERDRIVE starts, a train of them when the storm is cleared
+      const victory = victoryMs < VICTORY_MS;
+      const wave = victory ? (victoryMs % 900) / 900 : overdriveMs / 900;
       spawnRippleMesh.position.set(0, 0.025, 0);
       spawnRippleMesh.visible = true;
-      spawnRippleMesh.scale.setScalar(2.0 + sample.curbPulse * 9.5);
-      spawnRippleMat.color.setHex(PALETTE.PORCELAIN);
-      spawnRippleMat.opacity = sample.curbPulse * 0.65;
+      spawnRippleMesh.scale.setScalar(1 + (1 - (1 - wave) ** 3) * 15);
+      spawnRippleMat.color.setHex(victory ? PALETTE.VOLT_LIME : PALETTE.PORCELAIN);
+      spawnRippleMat.opacity = (1 - wave) ** 2 * (victory ? 0.8 : 0.22); // faint in play: never read as a hazard
     } else {
       spawnRippleMesh.visible = false;
     }
@@ -467,12 +485,24 @@ export function createStormLoomScene(
       );
     }
 
+    // Slide the arena aside for menus; dip the lens when OVERDRIVE hits
+    const menuTarget = simulation.state === 'TITLE' || simulation.state === 'RESULTS' ? 1 : 0;
+    menuShift = reducedFlash
+      ? menuTarget
+      : THREE.MathUtils.damp(menuShift, menuTarget, 6, dtSec);
+    if (menuShift < 0.001) menuShift = 0;
+    const push = !reducedFlash && overdriveMs < 900 ? Math.sin((overdriveMs / 900) * Math.PI) : 0;
+    camera.fov = GAMEPLAY_CAMERA.fov - push * 2.4;
+    camera.setViewOffset(viewW, viewH, viewW >= 1024 ? -0.2 * viewW * menuShift : 0, 0, viewW, viewH);
+
     renderer.render(scene, camera);
   };
 
   const resize: StormLoomController['resize'] = (w, h) => {
     const safeW = Math.max(1, w);
     const safeH = Math.max(1, h);
+    viewW = safeW;
+    viewH = safeH;
     camera.aspect = safeW / safeH;
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(computeRenderPixelRatio(window.devicePixelRatio || 1, safeW, safeH));

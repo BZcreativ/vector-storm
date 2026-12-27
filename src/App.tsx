@@ -141,9 +141,12 @@ export default function App() {
     }
     const channel = channelRef.current;
     let bannerTimer: number | undefined;
+    let liveTimer: number | undefined;
     const unsub = channel?.subscribe(message => {
       if (message.type === 'TELEMETRY') {
         setLiveTelemetry(message.payload);
+        window.clearTimeout(liveTimer);
+        liveTimer = window.setTimeout(() => setLiveTelemetry(null), 4000);
       } else if (message.type === 'SCORE_SAVED' || message.type === 'NEW_HIGH_SCORE') {
         refreshScores();
         if (message.type === 'NEW_HIGH_SCORE') {
@@ -187,6 +190,7 @@ export default function App() {
     return () => {
       unsub?.();
       if (bannerTimer) window.clearTimeout(bannerTimer);
+      window.clearTimeout(liveTimer);
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('keydown', onOperatorKey);
     };
@@ -432,22 +436,11 @@ export default function App() {
 
   if (route === 'leaderboard') {
     return (
-      <main className="min-h-screen bg-[#060B19] text-slate-100 flex flex-col">
-        <header className="flex items-center justify-between border-b border-slate-900 px-6 py-4">
-          <span className="font-mono text-base font-black tracking-[0.28em] text-cyan-400">
-            VECTOR STORM · BOOTH LEADERBOARD
-          </span>
-          <span className="font-mono text-xs text-slate-400">OFFLINE LOCAL SYNC</span>
-        </header>
-        <div className="flex-1 flex items-center justify-center p-6">
-          <Leaderboard
-            scores={dailyScores}
-            title="Today's Top 10"
-            liveTelemetry={liveTelemetry}
-            highScoreBanner={highScoreBanner}
-          />
-        </div>
-      </main>
+      <Leaderboard
+        scores={dailyScores}
+        liveTelemetry={liveTelemetry}
+        highScoreBanner={highScoreBanner}
+      />
     );
   }
 
@@ -479,6 +472,11 @@ export default function App() {
         simulationRef.current.arenaShape = shape;
       }}
       onOpenLeaderboardWindow={() => window.open('#/leaderboard', 'vectorstorm-leaderboard')}
+      qualityMode={qualityMode}
+      onToggleQuality={
+        rendererMode === '3d' ? () => setQualityMode(q => (q === 'full' ? 'perf' : 'full')) : undefined
+      }
+      onSwitchTo2D={rendererMode === '3d' ? () => setRendererMode('2d') : undefined}
     />
   );
 
@@ -617,40 +615,9 @@ export default function App() {
           </div>
         )}
 
-        {gameState === 'TITLE' && (
-          <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#11151B]/60 p-6">
-            <div className="flex w-full max-w-5xl flex-col gap-3">
-              <div className="flex items-center justify-between border border-[#E8E3D8]/25 bg-[#11151B]/88 px-4 py-2 font-mono text-xs">
-                <span className="tracking-[0.26em] text-[#D4F36A]">
-                  MOVE. DASH. SURVIVE 60 SECONDS.
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setQualityMode(q => (q === 'full' ? 'perf' : 'full'))}
-                    className="border border-[#A99BCB]/50 px-2.5 py-0.5 text-[#A99BCB] hover:bg-[#A99BCB]/15"
-                  >
-                    {qualityMode === 'full' ? '3D QUALITY: FULL' : '3D QUALITY: PERF'}
-                  </button>
-                  {!kiosk && (
-                    <button
-                      type="button"
-                      onClick={() => setRendererMode('2d')}
-                      className="border border-[#E8E3D8]/25 px-2.5 py-0.5 text-[#E8E3D8]/70 hover:text-[#E8E3D8]"
-                    >
-                      v1 2D
-                    </button>
-                  )}
-                </div>
-              </div>
-              {titleElement}
-            </div>
-          </div>
-        )}
-
-        {gameState === 'RESULTS' && resultsElement && (
-          <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#11151B]/80 p-6">
-            {resultsElement}
+        {(gameState === 'TITLE' || gameState === 'RESULTS') && (
+          <div className="fixed inset-0 z-20 flex items-center overflow-y-auto bg-gradient-to-r from-storm-ink from-30% via-storm-ink/80 via-50% to-transparent to-75% p-6 lg:px-20 lg:py-8">
+            <div className="m-auto w-full">{gameState === 'TITLE' ? titleElement : resultsElement}</div>
           </div>
         )}
       </main>

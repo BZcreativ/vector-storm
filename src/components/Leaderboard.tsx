@@ -3,101 +3,99 @@ import type { HudSnapshot } from './AiBrainHud';
 
 interface LeaderboardProps {
   scores: readonly ScoreRecord[];
-  title?: string;
-  compact?: boolean;
   liveTelemetry?: HudSnapshot | null;
   highScoreBanner?: ScoreRecord | null;
 }
 
-export function Leaderboard({
-  scores,
-  title = "Today's Top Scores",
-  compact = false,
-  liveTelemetry = null,
-  highScoreBanner = null,
-}: LeaderboardProps) {
+/** Second-screen show: today's top ten beside the run being played right now. */
+export function Leaderboard({ scores, liveTelemetry = null, highScoreBanner = null }: LeaderboardProps) {
+  const leader = scores[0];
+  const maxHeat = liveTelemetry ? Math.max(0.25, ...liveTelemetry.heatmap) : 1;
+
   return (
-    <section
-      aria-label={title}
-      className={`border border-[#A99BCB]/40 bg-[#11151B]/95 p-4 text-[#E8E3D8] tabular-nums ${
-        compact ? 'w-full' : 'mx-auto w-full max-w-5xl p-6'
-      }`}
-    >
-      {highScoreBanner && (
-        <div role="status" className="mb-4 border-y border-[#E9B85C] bg-[#E9B85C]/10 px-4 py-4 text-center font-mono text-2xl font-black tracking-wider text-[#E9B85C]">
-          NEW HIGH SCORE — {highScoreBanner.initials}: {highScoreBanner.score.toLocaleString()}
-        </div>
-      )}
-
-      {liveTelemetry && !compact && (
-        <div className="mb-5 grid grid-cols-2 gap-3 border-y border-[#A99BCB]/30 py-4 sm:grid-cols-4">
-          <div>
-            <div className="text-xs uppercase tracking-wider text-[#E8E3D8]/70">Live Timer</div>
-            <div className="font-mono text-3xl font-bold text-[#E8E3D8]">
-              {Math.max(0, 60 - liveTelemetry.runTimeMs / 1000).toFixed(1)}s
-            </div>
-          </div>
-          <div>
-            <div className="text-xs uppercase tracking-wider text-[#E8E3D8]/70">Live Score</div>
-            <div className="font-mono text-3xl font-bold text-[#D4F36A]">
-              {Math.round(liveTelemetry.score).toLocaleString()}
-            </div>
-          </div>
-          <div>
-            <div className="text-xs uppercase tracking-wider text-[#E8E3D8]/70">Clutch</div>
-            <div className="font-mono text-3xl font-bold text-[#E9B85C]">
-              {liveTelemetry.multiplier.toFixed(2)}x
-            </div>
-          </div>
-          <div>
-            <div className="text-xs uppercase tracking-wider text-[#A99BCB]">AI Director</div>
-            <div className="font-mono text-sm font-semibold text-[#A99BCB]">
-              {liveTelemetry.callout?.label ?? 'TRACKING'}
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className={`font-bold uppercase tracking-[0.15em] text-[#E9B85C] ${compact ? 'text-sm' : 'text-3xl'}`}>{title}</h2>
-        {!compact && (
-          <span className="font-mono text-[11px] text-[#E8E3D8]/70">
-            Ctrl+Shift+L Clear · Ctrl+Shift+E Export CSV
-          </span>
+    <main className="grid min-h-screen gap-x-16 gap-y-10 bg-storm-ink p-6 text-storm-paper tabular-nums lg:h-screen lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:p-12">
+      <section aria-label="Today's top ten" className="flex min-h-0 flex-col">
+        <h1 className="type-wide text-4xl xl:text-6xl">Today&apos;s top ten</h1>
+        {scores.length === 0 ? (
+          <p className="mt-8 max-w-lg text-3xl leading-snug text-storm-paper/80">
+            Nobody has set a score yet today. First run takes the top spot.
+          </p>
+        ) : (
+          <ol className="mt-8 flex min-h-0 flex-1 flex-col">
+            {scores.slice(0, 10).map((rec, index) => (
+              <li
+                key={`${rec.initials}-${rec.timestamp}`}
+                className={`grid min-h-0 max-h-24 flex-1 grid-cols-[4rem_7rem_minmax(0,1fr)_auto] items-center gap-4 border-t border-storm-violet/30 ${
+                  index === 0 ? 'text-4xl font-extrabold xl:text-5xl' : 'text-2xl font-semibold xl:text-3xl'
+                }`}
+              >
+                <span className="text-storm-violet">{index + 1}</span>
+                <span>{rec.initials}</span>
+                <span className="truncate text-xl font-normal text-storm-paper/70">
+                  {rec.cleared ? 'Cleared the storm' : `Lasted ${Math.floor(rec.survivalMs / 1000)}s`}
+                </span>
+                <span>{rec.score.toLocaleString()}</span>
+              </li>
+            ))}
+          </ol>
         )}
-      </div>
+      </section>
 
-      {scores.length === 0 ? (
-        <p className="border-y border-[#A99BCB]/25 px-3 py-4 text-center font-mono text-sm text-[#E8E3D8]/80">
-          No runs recorded yet today. Be the first on the board.
-        </p>
-      ) : (
-        <ol className="flex flex-col gap-1.5">
-          {(compact ? scores.slice(0, 5) : scores).map((rec, index) => (
-            <li
-              key={`${rec.initials}-${rec.timestamp}`}
-              className={`flex items-center justify-between gap-3 border-b border-[#A99BCB]/25 px-3 font-mono ${compact ? 'py-3 text-sm' : 'py-4 text-xl sm:text-2xl'}`}
-            >
-              <div className="flex items-center gap-3">
-                <span className="w-9 text-[#E9B85C]">#{index + 1}</span>
-                <span className="font-bold text-[#E8E3D8]">{rec.initials}</span>
-                {!compact && <span className="hidden text-xs text-[#A99BCB] md:inline">{rec.scoutRead}</span>}
-                {rec.cleared && (
-                  <span className="border border-[#D4F36A]/40 px-1.5 py-0.5 text-[10px] font-bold text-[#D4F36A]">
-                    CLEAR
-                  </span>
-                )}
+      <section aria-label="Live run" className="flex min-h-0 flex-col justify-between gap-8">
+        {liveTelemetry ? (
+          <>
+            <div>
+              <h2 className="text-2xl font-semibold text-storm-violet">
+                {liveTelemetry.isAttract ? 'Demo run' : 'Playing now'}
+              </h2>
+              <p className="type-wide mt-3 text-7xl xl:text-9xl">
+                {Math.round(liveTelemetry.score).toLocaleString()}
+              </p>
+              <p className="mt-4 text-3xl font-semibold">
+                {Math.max(0, 60 - liveTelemetry.runTimeMs / 1000).toFixed(1)}s left{' '}
+                <span className="ml-6 text-storm-amber">{liveTelemetry.multiplier.toFixed(2)}x clutch</span>
+              </p>
+            </div>
+            <div>
+              <h2 className="text-2xl font-semibold text-storm-violet">What the AI Director sees</h2>
+              <div aria-hidden="true" className="mt-4 grid aspect-square w-full max-w-[min(24rem,38vh)] grid-cols-5 gap-1.5">
+                {liveTelemetry.heatmap.map((heat, cell) => (
+                  <div
+                    key={cell}
+                    className="border border-storm-violet/30"
+                    style={{ backgroundColor: `rgb(var(--violet) / ${(heat / maxHeat) ** 2})` }}
+                  />
+                ))}
               </div>
-              <div className="flex items-center gap-4">
-                {!compact && (
-                  <span className="text-sm text-[#E9B85C]">{rec.peakMult.toFixed(2)}x</span>
-                )}
-                <span className="font-bold text-[#E8E3D8]">{rec.score.toLocaleString()}</span>
-              </div>
-            </li>
-          ))}
-        </ol>
+              <p className="mt-4 text-3xl font-semibold">
+                <span className="inline-block lowercase first-letter:uppercase">
+                  {liveTelemetry.callout?.label ?? 'Learning your habits'}
+                </span>
+              </p>
+            </div>
+          </>
+        ) : (
+          <div className="my-auto">
+            <h2 className="type-wide text-5xl xl:text-7xl">Your turn</h2>
+            <p className="mt-6 max-w-md text-3xl leading-snug text-storm-paper/80">
+              {leader
+                ? `Beat ${leader.initials} at ${leader.score.toLocaleString()} and take the top spot.`
+                : 'Survive 60 seconds. The AI Director learns how you move.'}
+            </p>
+          </div>
+        )}
+      </section>
+
+      {highScoreBanner && (
+        <div
+          role="status"
+          className="record-in fixed inset-0 z-20 flex flex-col items-center justify-center gap-6 bg-storm-lime text-center text-storm-ink"
+        >
+          <p className="text-4xl font-bold">New high score today</p>
+          <p className="type-wide text-[min(26vw,40vh)]">{highScoreBanner.initials}</p>
+          <p className="type-wide text-7xl">{highScoreBanner.score.toLocaleString()}</p>
+        </div>
       )}
-    </section>
+    </main>
   );
 }
