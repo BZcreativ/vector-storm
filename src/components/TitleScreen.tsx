@@ -53,7 +53,7 @@ export function TitleScreen({
 
           <div className="mt-5 rounded-xl border border-cyan-500/30 bg-[#060B19] px-4 py-3 font-mono text-xs text-cyan-200">
             Move: <strong>WASD / Arrows</strong> · Phase Dash: <strong>Space / Click</strong> ·
-            Restart: <strong>R</strong> · Mute: <strong>M</strong>
+            Pause: <strong>Esc / P</strong> · Restart: <strong>R</strong> · Mute: <strong>M</strong>
           </div>
         </div>
 

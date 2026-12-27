@@ -47,12 +47,19 @@ describe('game state transitions and kiosk safeguards', () => {
       pausedMs: number;
       resultsIdleMs: number;
       initialsOpen: boolean;
+      manualPause: boolean;
     };
     const startRun = getFunction(sessionModule, 'startSessionRun') as (
       session: object,
       sim: object,
       seed: number,
     ) => void;
+    const startAttract = getFunction(sessionModule, 'startAttractDemo') as (
+      session: object,
+      sim: object,
+      seed: number,
+    ) => void;
+    const returnTitle = getFunction(sessionModule, 'returnToTitle') as (session: object, sim: object) => void;
     const blurPause = getFunction(sessionModule, 'pauseSessionOnBlur') as (session: object, sim: object) => void;
     const focusResume = getFunction(sessionModule, 'resumeSessionOnFocus') as (session: object, sim: object) => void;
     const advanceTimers = getFunction(sessionModule, 'advanceSessionTimers') as (
@@ -65,18 +72,31 @@ describe('game state transitions and kiosk safeguards', () => {
     const sim = createSimulation();
     const session = createSession(true);
 
+    session.manualPause = true;
     startRun(session, sim, 100);
     expect(sim.state).toBe('PLAYING');
+    expect(session.manualPause).toBe(false);
 
+    sim.state = 'PAUSED';
+    session.manualPause = true;
+    focusResume(session, sim);
+    expect(sim.state).toBe('PAUSED');
+    expect(session.manualPause).toBe(true);
+
+    session.manualPause = false;
+    sim.state = 'PLAYING';
     blurPause(session, sim);
     expect(sim.state).toBe('PAUSED');
+    expect(session.manualPause).toBe(false);
     focusResume(session, sim);
     expect(sim.state).toBe('PLAYING');
 
     // 10s paused timeout in kiosk mode returns to TITLE
-    blurPause(session, sim);
+    sim.state = 'PAUSED';
+    session.manualPause = true;
     advanceTimers(session, sim, 10_000);
     expect(sim.state).toBe('TITLE');
+    expect(session.manualPause).toBe(false);
 
     // 10s abandoned run in kiosk mode returns to TITLE
     startRun(session, sim, 101);
@@ -91,9 +111,17 @@ describe('game state transitions and kiosk safeguards', () => {
     expect(autoSave).toHaveBeenCalledTimes(1);
     expect(sim.state).toBe('TITLE');
     expect(session.initialsOpen).toBe(false);
+
+    session.manualPause = true;
+    startAttract(session, sim, 102);
+    expect(session.manualPause).toBe(false);
+    session.manualPause = true;
+    returnTitle(session, sim);
+    expect(sim.state).toBe('TITLE');
+    expect(session.manualPause).toBe(false);
   });
 
-  it('routes R, M, Enter, and Esc cleanly while respecting open initials entry', () => {
+  it('maps global keys by state while respecting open initials entry', () => {
     const createSimulation = getFunction(simulationModule, 'createSimulation') as () => {
       state: string;
     };
@@ -112,22 +140,38 @@ describe('game state transitions and kiosk safeguards', () => {
     sim.state = 'TITLE';
     expect(resolveKeyAction('Enter', session, sim)).toBe('START_RUN');
     expect(resolveKeyAction('m', session, sim)).toBe('TOGGLE_MUTE');
+    expect(resolveKeyAction('p', session, sim)).toBe('NONE');
+    expect(resolveKeyAction('Escape', session, sim)).toBe('NONE');
 
     sim.state = 'PLAYING';
     expect(resolveKeyAction('r', session, sim)).toBe('RESTART_RUN');
+    expect(resolveKeyAction('p', session, sim)).toBe('TOGGLE_PAUSE');
+    expect(resolveKeyAction('Escape', session, sim)).toBe('TOGGLE_PAUSE');
 
     sim.state = 'PAUSED';
     expect(resolveKeyAction('R', session, sim)).toBe('RESTART_RUN');
+    expect(resolveKeyAction('P', session, sim)).toBe('TOGGLE_PAUSE');
+    expect(resolveKeyAction('Escape', session, sim)).toBe('TOGGLE_PAUSE');
+
+    sim.state = 'OUTRO';
+    expect(resolveKeyAction('p', session, sim)).toBe('NONE');
+    expect(resolveKeyAction('Escape', session, sim)).toBe('NONE');
+
+    sim.state = 'ATTRACT';
+    expect(resolveKeyAction('p', session, sim)).toBe('EXIT_ATTRACT');
+    expect(resolveKeyAction('Escape', session, sim)).toBe('EXIT_ATTRACT');
 
     sim.state = 'RESULTS';
     session.initialsOpen = true;
     expect(resolveKeyAction('r', session, sim)).toBe('NONE');
     expect(resolveKeyAction('m', session, sim)).toBe('NONE');
+    expect(resolveKeyAction('p', session, sim)).toBe('NONE');
     expect(resolveKeyAction('Escape', session, sim)).toBe('SKIP_INITIALS');
 
     session.initialsOpen = false;
     expect(resolveKeyAction('r', session, sim)).toBe('RESTART_RUN');
     expect(resolveKeyAction('m', session, sim)).toBe('TOGGLE_MUTE');
+    expect(resolveKeyAction('p', session, sim)).toBe('NONE');
     expect(resolveKeyAction('Escape', session, sim)).toBe('NONE');
   });
 });

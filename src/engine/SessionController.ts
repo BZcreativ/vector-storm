@@ -4,13 +4,21 @@ export interface SessionState {
   kiosk: boolean;
   fullscreenRequested: boolean;
   initialsOpen: boolean;
+  manualPause: boolean;
   titleIdleMs: number;
   runIdleMs: number;
   pausedMs: number;
   resultsIdleMs: number;
 }
 
-export type GlobalKeyAction = 'START_RUN' | 'RESTART_RUN' | 'TOGGLE_MUTE' | 'SKIP_INITIALS' | 'EXIT_ATTRACT' | 'NONE';
+export type GlobalKeyAction =
+  | 'START_RUN'
+  | 'RESTART_RUN'
+  | 'TOGGLE_PAUSE'
+  | 'TOGGLE_MUTE'
+  | 'SKIP_INITIALS'
+  | 'EXIT_ATTRACT'
+  | 'NONE';
 
 export const TITLE_ATTRACT_MS = 30_000;
 export const ABANDONED_RUN_MS = 10_000;
@@ -45,6 +53,7 @@ export function createSessionState(kiosk: boolean): SessionState {
     kiosk,
     fullscreenRequested: false,
     initialsOpen: false,
+    manualPause: false,
     titleIdleMs: 0,
     runIdleMs: 0,
     pausedMs: 0,
@@ -72,6 +81,7 @@ export function startSessionRun(
     enableShouldClassifiers: options.enableShouldClassifiers ?? true,
   });
   session.initialsOpen = false;
+  session.manualPause = false;
   session.titleIdleMs = 0;
   session.runIdleMs = 0;
   session.pausedMs = 0;
@@ -91,6 +101,7 @@ export function startAttractDemo(
   });
   simulation.state = 'ATTRACT';
   session.initialsOpen = false;
+  session.manualPause = false;
   session.titleIdleMs = 0;
   session.runIdleMs = 0;
   session.pausedMs = 0;
@@ -103,6 +114,7 @@ export function returnToTitle(session: SessionState, simulation: Simulation): vo
   simulation.calloutPool.reset();
   simulation.state = 'TITLE';
   session.initialsOpen = false;
+  session.manualPause = false;
   session.titleIdleMs = 0;
   session.runIdleMs = 0;
   session.pausedMs = 0;
@@ -112,13 +124,15 @@ export function returnToTitle(session: SessionState, simulation: Simulation): vo
 export function pauseSessionOnBlur(session: SessionState, simulation: Simulation): void {
   if (simulation.state === 'PLAYING') {
     simulation.state = 'PAUSED';
+    session.manualPause = false;
     session.pausedMs = 0;
   }
 }
 
 export function resumeSessionOnFocus(session: SessionState, simulation: Simulation): void {
-  if (simulation.state === 'PAUSED') {
+  if (simulation.state === 'PAUSED' && !session.manualPause) {
     simulation.state = 'PLAYING';
+    session.manualPause = false;
     session.pausedMs = 0;
   }
 }
@@ -194,6 +208,13 @@ export function resolveGlobalKeyAction(
       return 'SKIP_INITIALS';
     }
     return 'NONE';
+  }
+
+  if (
+    (key === 'Escape' || lower === 'p') &&
+    (simulation.state === 'PLAYING' || simulation.state === 'PAUSED')
+  ) {
+    return 'TOGGLE_PAUSE';
   }
 
   if (lower === 'm') {

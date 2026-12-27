@@ -246,7 +246,7 @@ export function ResultsScreen({
           onClick={onTitle}
           className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-800"
         >
-          TITLE
+          MAIN MENU
         </button>
         <button
           type="button"
