@@ -72,8 +72,12 @@ export interface AudioSynth {
   getPulseBpm(runTimeMs: number): number;
   schedulePulse(runTimeMs: number, isPlaying: boolean): void;
   playGraze(multiplier: number): void;
+  playPhase(): void;
   playDash(): void;
+  playDashReady(): void;
   playHit(): void;
+  playAdaptation(): void;
+  playDeath(): void;
   playClear(): void;
   setPaused(paused: boolean): void;
   activeVoiceCount(): number;
@@ -260,6 +264,10 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
       playTone('sine', pitch, pitch * 1.25, 0.12, 0.09);
     },
 
+    playPhase() {
+      playTone('triangle', 420, 1050, 0.18, 0.1);
+    },
+
     playDash() {
       if (muted || paused) {
         return;
@@ -310,6 +318,20 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
 
     playHit() {
       playTone('sawtooth', 140, 45, 0.24, 0.16);
+    },
+
+    playDashReady() {
+      playTone('sine', 1350, 980, 0.045, 0.03);
+    },
+
+    playAdaptation() {
+      playTone('triangle', 220, 164, 0.16, 0.1, 0);
+      playTone('triangle', 164, 110, 0.22, 0.1, 0.14);
+    },
+
+    playDeath() {
+      playTone('sawtooth', 110, 32, 0.6, 0.18);
+      playTone('sine', 55, 24, 0.58, 0.09);
     },
 
     playClear() {

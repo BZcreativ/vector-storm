@@ -70,6 +70,7 @@ export interface TickCues {
   hit: boolean;
   clear: boolean;
   adaptation: boolean;
+  death: boolean;
 }
 
 export interface ResetRunOptions {
@@ -100,6 +101,7 @@ export interface Simulation {
   dodgeLeadCount: number;
   cleared: boolean;
   hitStopTicks: number;
+  dashPressedDuringHitStop: boolean;
   deferredBeatMs: number;
   waveSpawningEnabled: boolean;
   activeProfile: WaveProfile;
@@ -140,7 +142,8 @@ const MAX_MULTIPLIER = 5;
 const HURTBOX_RADIUS = 8;
 const GRAZE_RADIUS = 26;
 const CLEAR_TICKS = 60 * 60;
-const OUTRO_TICKS = 48;
+export const OUTRO_TICKS = 48;
+export const OUTRO_HOLD_TICKS = 8;
 const ADAPTATION_SLOTS = 256;
 
 export function getAuthoredWaveProfiles(): readonly WaveProfile[] {
@@ -191,6 +194,7 @@ function clearCues(cues: TickCues): void {
   cues.hit = false;
   cues.clear = false;
   cues.adaptation = false;
+  cues.death = false;
 }
 
 function emitParticleBurst(
@@ -298,8 +302,9 @@ function enterOutro(simulation: Simulation, cleared: boolean): void {
   simulation.state = 'OUTRO';
   simulation.cleared = cleared;
   simulation.outroTicks = 0;
-  simulation.hazardPool.reset();
+  setVector(simulation.player.prevPosition, simulation.player.position.x, simulation.player.position.y);
   if (cleared) {
+    simulation.hazardPool.reset();
     simulation.cues.clear = true;
     emitCallout(simulation, 400, 360, 'STORM CLEARED', '#00AEEF');
     emitParticleBurst(simulation, simulation.player.position.x, simulation.player.position.y, 18, '#00AEEF', 260);
@@ -371,6 +376,9 @@ function applyHazardContact(hazard: Hazard, simulation: Simulation): void {
     simulation.shakeMs = 220;
     simulation.cues.hit = true;
     emitParticleBurst(simulation, playerPosition.x, playerPosition.y, 14, '#FF2A85', 240);
+    if (player.shields > 0) {
+      simulation.hitStopTicks = Math.max(simulation.hitStopTicks, 4);
+    }
     if (player.shields === 0) {
       enterOutro(simulation, false);
     }
@@ -383,7 +391,7 @@ function applyHazardContact(hazard: Hazard, simulation: Simulation): void {
     const multiplierAtCap = simulation.multiplier >= MAX_MULTIPLIER;
     simulation.multiplier = Math.min(MAX_MULTIPLIER, simulation.multiplier + 0.25);
     simulation.peakMultiplier = Math.max(simulation.peakMultiplier, simulation.multiplier);
-    simulation.hitStopTicks = 2;
+    simulation.hitStopTicks = Math.max(simulation.hitStopTicks, 2);
     simulation.cues.graze = true;
     simulation.cues.grazeMultiplier = simulation.multiplier;
     emitCallout(simulation, playerPosition.x, playerPosition.y - 14, multiplierAtCap ? 'MAX 5x' : '+0.25x', '#00AEEF');
@@ -392,6 +400,9 @@ function applyHazardContact(hazard: Hazard, simulation: Simulation): void {
 }
 
 function processHazard(hazard: Hazard, simulation: Simulation): void {
+  if (isFatalOutro(simulation)) {
+    return;
+  }
   if (!advanceHazard(hazard, TICK_MS)) {
     if (hazard.adaptationId > 0 && hazard.adaptationId < ADAPTATION_SLOTS) {
       const id = hazard.adaptationId;
@@ -410,6 +421,10 @@ function processHazard(hazard: Hazard, simulation: Simulation): void {
   } else if (hazard.phase === 'LETHAL' && !hazard.hitAwarded) {
     applyHazardContact(hazard, simulation);
   }
+}
+
+function isFatalOutro(simulation: Simulation): boolean {
+  return simulation.state === 'OUTRO' && !simulation.cleared;
 }
 
 function movePlayer(simulation: Simulation, input: InputFrame, dtSeconds: number): boolean {
@@ -556,8 +571,17 @@ function decayEffectTimers(simulation: Simulation): void {
 function finishOutro(simulation: Simulation): void {
   simulation.outroTicks += 1;
   decayEffectTimers(simulation);
-  simulation.particlePool.forEachActive(updateParticle, simulation);
-  simulation.calloutPool.forEachActive(updateCallout, simulation);
+  setVector(simulation.player.prevPosition, simulation.player.position.x, simulation.player.position.y);
+  if (!simulation.cleared && simulation.outroTicks <= OUTRO_HOLD_TICKS) {
+    if (simulation.outroTicks === OUTRO_HOLD_TICKS) {
+      simulation.hazardPool.reset();
+      emitParticleBurst(simulation, simulation.player.position.x, simulation.player.position.y, 24, '#FF2A85', 320);
+      simulation.cues.death = true;
+    }
+  } else {
+    simulation.particlePool.forEachActive(updateParticle, simulation);
+    simulation.calloutPool.forEachActive(updateCallout, simulation);
+  }
   if (simulation.outroTicks >= OUTRO_TICKS) {
     simulation.state = 'RESULTS';
   }
@@ -582,6 +606,7 @@ export function createSimulation(): Simulation {
     dodgeLeadCount: 0,
     cleared: false,
     hitStopTicks: 0,
+    dashPressedDuringHitStop: false,
     deferredBeatMs: 0,
     waveSpawningEnabled: false,
     activeProfile: VALIDATED_PROFILES[0],
@@ -623,6 +648,7 @@ export function createSimulation(): Simulation {
       hit: false,
       clear: false,
       adaptation: false,
+      death: false,
     },
   };
   return simulation;
@@ -643,6 +669,7 @@ export function resetRun(simulation: Simulation, seed: number, options?: ResetRu
   simulation.dodgeLeadCount = 0;
   simulation.cleared = false;
   simulation.hitStopTicks = 0;
+  simulation.dashPressedDuringHitStop = false;
   simulation.deferredBeatMs = 0;
   simulation.waveSpawningEnabled = options?.spawnWaves ?? false;
   simulation.activeProfile =
@@ -692,12 +719,18 @@ export function stepSimulation(simulation: Simulation, input: InputFrame, dt = T
   decayEffectTimers(simulation);
 
   if (simulation.hitStopTicks > 0) {
+    if (input.dashPressed) {
+      simulation.dashPressedDuringHitStop = true;
+    }
+    setVector(simulation.player.prevPosition, simulation.player.position.x, simulation.player.position.y);
     simulation.hitStopTicks -= 1;
     return;
   }
 
   const player = simulation.player;
-  const dashStarted = movePlayer(simulation, input, dt);
+  const movementInput = simulation.dashPressedDuringHitStop ? { ...input, dashPressed: true } : input;
+  simulation.dashPressedDuringHitStop = false;
+  const dashStarted = movePlayer(simulation, movementInput, dt);
   recordDirectorDashTick(simulation.director, dashStarted, player.dashCooldownMs, TICK_MS);
 
   simulation.score += 100 * dt * simulation.multiplier;
@@ -716,6 +749,9 @@ export function stepSimulation(simulation: Simulation, input: InputFrame, dt = T
 
   stepWaveScheduling(simulation);
   simulation.hazardPool.forEachActive(processHazard, simulation);
+  if (isFatalOutro(simulation)) {
+    return;
+  }
   simulation.particlePool.forEachActive(updateParticle, simulation);
   simulation.calloutPool.forEachActive(updateCallout, simulation);
 

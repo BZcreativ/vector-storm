@@ -12,7 +12,11 @@ type CanvasState = {
   globalCompositeOperation: string;
 };
 
-function createFakeContext(): { context: CanvasRenderingContext2D; strokes: Stroke[] } {
+function createFakeContext(): {
+  context: CanvasRenderingContext2D;
+  strokes: Stroke[];
+  translations: { x: number; y: number }[];
+} {
   const state: CanvasState = {
     globalAlpha: 1,
     strokeStyle: '#000000',
@@ -22,6 +26,7 @@ function createFakeContext(): { context: CanvasRenderingContext2D; strokes: Stro
   };
   const stack: CanvasState[] = [];
   const strokes: Stroke[] = [];
+  const translations: { x: number; y: number }[] = [];
   let closedPath = false;
   const context = {
     canvas: { width: 800, height: 800 },
@@ -67,7 +72,9 @@ function createFakeContext(): { context: CanvasRenderingContext2D; strokes: Stro
     setTransform() {},
     fillRect() {},
     strokeRect() {},
-    translate() {},
+    translate(x: number, y: number) {
+      translations.push({ x, y });
+    },
     rotate() {},
     scale() {},
     beginPath() {
@@ -93,7 +100,7 @@ function createFakeContext(): { context: CanvasRenderingContext2D; strokes: Stro
     fillText() {},
     setLineDash() {},
   } as unknown as CanvasRenderingContext2D;
-  return { context, strokes };
+  return { context, strokes, translations };
 }
 
 function createRun() {
@@ -173,5 +180,61 @@ describe('reduced-flash player rendering', () => {
       expect(ship).toHaveLength(2);
       expect(ship.every(stroke => stroke.alpha === 0.5)).toBe(true);
     }
+  });
+});
+
+describe('fatal outro rendering', () => {
+  it('holds the ship steady, then fades four separate fragments even with reduced flash', () => {
+    const simulation = createRun();
+    simulation.state = 'OUTRO';
+    simulation.cleared = false;
+    simulation.outroTicks = 8;
+    simulation.runTicks = 3;
+    simulation.player.invulnerabilityMs = 1000;
+    simulation.dashReadyFlashMs = 280;
+    const fake = createFakeContext();
+
+    renderFrame(fake.context, simulation, 1, { dpr: 1 });
+    const heldShip = fake.strokes.filter(
+      stroke => stroke.closed && ['#060B19', '#00AEEF'].includes(stroke.color),
+    );
+    expect(heldShip).toHaveLength(2);
+    expect(heldShip.every(stroke => stroke.alpha === 1)).toBe(true);
+
+    simulation.outroTicks = 9;
+    fake.strokes.length = 0;
+    renderFrame(fake.context, simulation, 1, { dpr: 1, reducedFlash: true });
+    const fragments = fake.strokes.filter(stroke => stroke.color === '#00AEEF' && stroke.lineWidth === 3.5);
+    expect(fragments).toHaveLength(4);
+    expect(fragments.every(stroke => !stroke.closed)).toBe(true);
+    expect(fake.strokes.some(stroke => stroke.closed && ['#060B19', '#00AEEF'].includes(stroke.color))).toBe(false);
+
+    simulation.outroTicks = 47;
+    fake.strokes.length = 0;
+    renderFrame(fake.context, simulation, 1, { dpr: 1, reducedFlash: true });
+    const finalFragments = fake.strokes.filter(stroke => stroke.color === '#00AEEF' && stroke.lineWidth === 3.5);
+    expect(finalFragments).toHaveLength(4);
+    expect(finalFragments.every(stroke => stroke.alpha < fragments[0].alpha)).toBe(true);
+  });
+});
+
+describe('screen shake rendering', () => {
+  it('advances shake phase from elapsed shake time while run ticks stay fixed', () => {
+    const simulation = createRun();
+    simulation.runTicks = 50;
+    simulation.shakeMs = 220;
+    const fake = createFakeContext();
+
+    const firstViewport = renderFrame(fake.context, simulation, 1, { dpr: 1 });
+    const firstOffsetX = fake.translations[0].x - firstViewport.originX;
+    const firstAmplitude = (simulation.shakeMs / 220) * 6;
+
+    simulation.shakeMs = 200;
+    fake.translations.length = 0;
+    const secondViewport = renderFrame(fake.context, simulation, 1, { dpr: 1 });
+    const secondOffsetX = fake.translations[0].x - secondViewport.originX;
+    const secondAmplitude = (simulation.shakeMs / 220) * 6;
+
+    expect(secondOffsetX / secondAmplitude).not.toBeCloseTo(firstOffsetX / firstAmplitude);
   });
 });

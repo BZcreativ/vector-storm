@@ -163,4 +163,45 @@ describe('Web Audio AudioSynth', () => {
     synth.setPaused(false);
     expect(ctx.resume).toHaveBeenCalled();
   });
+
+  it('creates phase, dash-ready, adaptation, and death voices only when active and unmuted', () => {
+    const createAudioSynth = getFunction(audioModule, 'createAudioSynth') as (deps: {
+      createContext: () => FakeAudioContext;
+      storage: MemoryStorage;
+    }) => {
+      unlock: () => void;
+      setMuted: (muted: boolean) => void;
+      setPaused: (paused: boolean) => void;
+      playPhase: () => void;
+      playDashReady: () => void;
+      playAdaptation: () => void;
+      playDeath: () => void;
+    };
+
+    const ctx = new FakeAudioContext();
+    const synth = createAudioSynth({ createContext: () => ctx, storage: new MemoryStorage() });
+    synth.unlock();
+    const sounds = [
+      () => synth.playPhase(),
+      () => synth.playDashReady(),
+      () => synth.playAdaptation(),
+      () => synth.playDeath(),
+    ];
+
+    for (const play of sounds) {
+      const voicesBefore = ctx.oscillators.length;
+      play();
+      expect(ctx.oscillators.length).toBeGreaterThan(voicesBefore);
+    }
+
+    const unmutedVoices = ctx.oscillators.length;
+    synth.setMuted(true);
+    for (const play of sounds) play();
+    expect(ctx.oscillators).toHaveLength(unmutedVoices);
+
+    synth.setMuted(false);
+    synth.setPaused(true);
+    for (const play of sounds) play();
+    expect(ctx.oscillators).toHaveLength(unmutedVoices);
+  });
 });

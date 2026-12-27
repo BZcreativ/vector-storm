@@ -10,15 +10,17 @@ type InputFrame = {
   pointerPosition?: Vector2;
   mouseFollow?: boolean;
 };
-type Hazard = { phase: string; radius: number };
+type Hazard = { phase: string; radius: number; elapsedMs: number };
 type Simulation = {
   state: string;
   runTimeMs: number;
+  outroTicks: number;
   phase: string;
   score: number;
   multiplier: number;
   grazes: number;
   phaseThroughs: number;
+  cleared: boolean;
   hitStopTicks: number;
   dashReadyFlashMs: number;
   shieldFlashMs: number;
@@ -26,9 +28,12 @@ type Simulation = {
   screenFlashMs: number;
   shakeMs: number;
   random: () => number;
+  cues: { dash: boolean; hit: boolean; clear: boolean; death: boolean };
   player: {
     position: Vector2;
+    prevPosition: Vector2;
     lastDirection: Vector2;
+    dashDirection: Vector2;
     shields: number;
     invulnerabilityMs: number;
     dashCooldownMs: number;
@@ -36,6 +41,7 @@ type Simulation = {
     isDashing: boolean;
   };
   hazardPool: { activeCount: number };
+  particlePool: { activeCount: number };
   calloutPool: { forEachActive: (callback: (item: { text: string }) => void) => void };
 };
 
@@ -77,6 +83,16 @@ function spawnSweep(simulation: Simulation, start: Vector2, end: Vector2): Hazar
   const hazard = spawnSweepBeam(simulation, start, end);
   expect(hazard).toBeDefined();
   return hazard!;
+}
+
+function hitThreeShields(simulation: Simulation): Hazard {
+  let finalHazard: Hazard | undefined;
+  for (let hit = 0; hit < 3; hit += 1) {
+    finalHazard = spawnSweep(simulation, { x: 400, y: 0 }, { x: 400, y: 800 });
+    stepFor(simulation, 39);
+    if (hit < 2) stepFor(simulation, 70);
+  }
+  return finalHazard!;
 }
 
 function activeCallouts(simulation: Simulation): string[] {
@@ -164,9 +180,12 @@ describe('Solo Storm simulation', () => {
     stepFor(simulation, 1_200);
     expect(simulation.runTimeMs).toBeCloseTo(60_000);
     expect(simulation.state).toBe('OUTRO');
+    expect(simulation.cues.clear).toBe(true);
+    expect(simulation.cues.death).toBe(false);
     expect(simulation.score).toBeCloseTo(9_000);
     stepFor(simulation, 48);
     expect(simulation.state).toBe('RESULTS');
+    expect(simulation.cues.death).toBe(false);
   });
 
   it('enters the 0.8 second outro after the third shield hit and decays visual timers', () => {
@@ -196,6 +215,64 @@ describe('Solo Storm simulation', () => {
     expect(simulation.state).toBe('OUTRO');
     stepFor(simulation, 24);
     expect(simulation.state).toBe('RESULTS');
+  });
+
+  for (const pressedTick of [0, 1]) {
+    it(`buffers a dash pressed on hit-stop tick ${pressedTick + 1} until the first live tick`, () => {
+      const simulation = createRun();
+      spawnSweep(simulation, { x: 0, y: 437 }, { x: 800, y: 437 });
+      stepFor(simulation, 39);
+      expect(simulation.hitStopTicks).toBe(2);
+
+      for (let tick = 0; tick < 2; tick += 1) {
+        step(simulation, {
+          movement: { x: 0, y: 1 },
+          dashPressed: tick === pressedTick,
+        });
+      }
+      expect(simulation.player.isDashing).toBe(false);
+
+      step(simulation, { movement: { x: 0, y: 1 } });
+      expect(simulation.cues.dash).toBe(true);
+      expect(simulation.player.isDashing).toBe(true);
+      expect(simulation.player.dashDirection).toEqual({ x: 0, y: 1 });
+
+      let dashCueCount = 1;
+      for (let tick = 0; tick < 12; tick += 1) {
+        step(simulation, { movement: { x: 0, y: 1 } });
+        if (simulation.cues.dash) dashCueCount += 1;
+      }
+      expect(dashCueCount).toBe(1);
+    });
+  }
+
+  it('clears a dash pressed during hit-stop when a new run starts', () => {
+    const simulation = createRun();
+    spawnSweep(simulation, { x: 0, y: 437 }, { x: 800, y: 437 });
+    stepFor(simulation, 39);
+    step(simulation, { dashPressed: true });
+
+    const resetRun = getFunction(simulationModule, 'resetRun') as (simulation: Simulation, seed: number) => void;
+    resetRun(simulation, 456);
+    step(simulation, { movement: { x: 0, y: 1 } });
+    expect(simulation.player.isDashing).toBe(false);
+    expect(simulation.cues.dash).toBe(false);
+  });
+
+  it('keeps previous player position synchronized during hit-stop and OUTRO', () => {
+    const grazed = createRun();
+    spawnSweep(grazed, { x: 0, y: 437 }, { x: 800, y: 437 });
+    stepFor(grazed, 39);
+    grazed.player.prevPosition.x = grazed.player.position.x - 12;
+    step(grazed);
+    expect(grazed.player.prevPosition).toEqual(grazed.player.position);
+
+    const fatal = createRun();
+    hitThreeShields(fatal);
+    expect(fatal.state).toBe('OUTRO');
+    expect(fatal.player.prevPosition).toEqual(fatal.player.position);
+    step(fatal);
+    expect(fatal.player.prevPosition).toEqual(fatal.player.position);
   });
 });
 
@@ -278,6 +355,51 @@ describe('hazard timing, scoring, and activation locks', () => {
     expect(simulation.runTimeMs).toBe(frozenAt);
     step(simulation);
     expect(simulation.runTimeMs).toBeGreaterThan(frozenAt);
+  });
+
+  it('freezes four ticks on a shield hit and does not let a same-tick graze shorten it', () => {
+    const simulation = createRun();
+    spawnSweep(simulation, { x: 400, y: 0 }, { x: 400, y: 800 });
+    spawnSweep(simulation, { x: 425, y: 0 }, { x: 425, y: 800 });
+    stepFor(simulation, 39);
+
+    expect(simulation.player.shields).toBe(2);
+    expect(simulation.grazes).toBe(1);
+    expect(simulation.hitStopTicks).toBe(4);
+    const frozenAt = simulation.runTimeMs;
+    stepFor(simulation, 4);
+    expect(simulation.runTimeMs).toBe(frozenAt);
+    step(simulation);
+    expect(simulation.runTimeMs).toBeGreaterThan(frozenAt);
+  });
+
+  it('holds fatal hazards and effects for eight ticks, then cues death once and finishes at 48', () => {
+    const simulation = createRun();
+    const beam = hitThreeShields(simulation);
+    expect(simulation.state).toBe('OUTRO');
+    expect(simulation.cues.hit).toBe(true);
+    expect(simulation.cues.death).toBe(false);
+    expect(simulation.hazardPool.activeCount).toBe(1);
+
+    const heldElapsedMs = beam.elapsedMs;
+    const heldParticleCount = simulation.particlePool.activeCount;
+    for (let tick = 1; tick <= 48; tick += 1) {
+      step(simulation);
+      if (tick < 8) {
+        expect(simulation.hazardPool.activeCount).toBe(1);
+        expect(beam.elapsedMs).toBe(heldElapsedMs);
+        expect(simulation.particlePool.activeCount).toBe(heldParticleCount);
+        expect(simulation.cues.death).toBe(false);
+      } else if (tick === 8) {
+        expect(simulation.hazardPool.activeCount).toBe(0);
+        expect(simulation.particlePool.activeCount).toBe(heldParticleCount + 24);
+        expect(simulation.cues.death).toBe(true);
+      } else {
+        expect(simulation.cues.death).toBe(false);
+      }
+
+      expect(simulation.state).toBe(tick === 48 ? 'RESULTS' : 'OUTRO');
+    }
   });
 
   it('awards Phase-Through instead of Graze and prevents repeat rewards after a hit', () => {

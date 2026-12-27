@@ -427,8 +427,12 @@ export default function App() {
                   if (!audio) return;
                   audio.schedulePulse(sim.runTimeMs, sim.state === 'PLAYING');
                   if (sim.cues.graze) audio.playGraze(sim.cues.grazeMultiplier);
+                  if (sim.cues.phase) audio.playPhase();
                   if (sim.cues.dash) audio.playDash();
+                  if (sim.cues.dashReady) audio.playDashReady();
                   if (sim.cues.hit) audio.playHit();
+                  if (sim.cues.adaptation) audio.playAdaptation();
+                  if (sim.cues.death) audio.playDeath();
                   if (sim.cues.clear) audio.playClear();
                 }}
                 onTelemetry={snap => {

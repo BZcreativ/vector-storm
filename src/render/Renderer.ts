@@ -1,5 +1,6 @@
 import type { Hazard } from '../engine/Hazards';
 import type { CalloutItem, ParticleItem, Simulation } from '../engine/Simulation';
+import { OUTRO_HOLD_TICKS, OUTRO_TICKS } from '../engine/Simulation';
 import { computeArenaViewport, LOGICAL_ARENA_SIZE, type ArenaViewport } from './Coordinates';
 
 export interface RenderOptions {
@@ -268,6 +269,57 @@ function drawPlayerShip(
   ctx.restore();
 }
 
+function drawDissolvingShip(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  angle: number,
+  progress: number,
+): void {
+  const points = [
+    { x: 14, y: 0 },
+    { x: -10, y: 10 },
+    { x: -5, y: 0 },
+    { x: -10, y: -10 },
+  ];
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const drift = progress * 24;
+  const alpha = 1 - progress;
+
+  for (let index = 0; index < points.length; index += 1) {
+    const start = points[index];
+    const end = points[(index + 1) % points.length];
+    const midX = (start.x + end.x) * 0.5;
+    const midY = (start.y + end.y) * 0.5;
+    const midLength = Math.hypot(midX, midY);
+    const outwardX = midX / midLength;
+    const outwardY = midY / midLength;
+    const fragmentX = x + midX * cos - midY * sin + (outwardX * cos - outwardY * sin) * drift;
+    const fragmentY = y + midX * sin + midY * cos + (outwardX * sin + outwardY * cos) * drift;
+
+    ctx.save();
+    ctx.translate(fragmentX, fragmentY);
+    ctx.rotate(angle + progress * 0.4 * (index % 2 === 0 ? 1 : -1));
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = '#060B19';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(start.x - midX, start.y - midY);
+    ctx.lineTo(end.x - midX, end.y - midY);
+    ctx.stroke();
+
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = '#00AEEF';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(start.x - midX, start.y - midY);
+    ctx.lineTo(end.x - midX, end.y - midY);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 export function renderFrame(
   ctx: CanvasRenderingContext2D,
   simulation: Readonly<Simulation>,
@@ -290,7 +342,7 @@ export function renderFrame(
   let shakeY = 0;
   if (!reducedFlash && simulation.shakeMs > 0) {
     const amp = (simulation.shakeMs / 220) * 6;
-    const shakePhase = simulation.runTicks + simulation.outroTicks;
+    const shakePhase = (220 - simulation.shakeMs) / (1000 / 60);
     shakeX = Math.sin(shakePhase * 2.7) * amp;
     shakeY = Math.cos(shakePhase * 3.1) * amp;
   }
@@ -350,34 +402,42 @@ export function renderFrame(
   const player = simulation.player;
   const px = player.prevPosition.x + (player.position.x - player.prevPosition.x) * alpha;
   const py = player.prevPosition.y + (player.position.y - player.prevPosition.y) * alpha;
+  const fatalOutro = simulation.state === 'OUTRO' && !simulation.cleared;
+  const fatalHold = fatalOutro && simulation.outroTicks <= OUTRO_HOLD_TICKS;
+  const fatalDissolve = fatalOutro && simulation.outroTicks > OUTRO_HOLD_TICKS;
 
   // Dash cooldown ring + zero-audio dash-ready cyan pulse
-  const dashReadyFrac = 1 - Math.min(1, player.dashCooldownMs / 1400);
-  ctx.save();
-  ctx.strokeStyle = player.dashCooldownMs <= 0 ? '#00AEEF' : '#1E3A5F';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(px, py, 21, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * dashReadyFrac);
-  ctx.stroke();
-
-  if (simulation.dashReadyFlashMs > 0) {
-    const frac = simulation.dashReadyFlashMs / 280;
-    ctx.strokeStyle = '#00AEEF';
-    ctx.globalAlpha = frac * 0.85;
-    ctx.lineWidth = 2.5;
+  if (!fatalDissolve) {
+    const dashReadyFrac = 1 - Math.min(1, player.dashCooldownMs / 1400);
+    ctx.save();
+    ctx.strokeStyle = player.dashCooldownMs <= 0 ? '#00AEEF' : '#1E3A5F';
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(px, py, 22 + (1 - frac) * 18, 0, Math.PI * 2);
+    ctx.arc(px, py, 21, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * dashReadyFrac);
     ctx.stroke();
+
+    if (simulation.dashReadyFlashMs > 0) {
+      const frac = simulation.dashReadyFlashMs / 280;
+      ctx.strokeStyle = '#00AEEF';
+      ctx.globalAlpha = frac * 0.85;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(px, py, 22 + (1 - frac) * 18, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
-  ctx.restore();
 
   // Player body (#00AEEF) with flicker during post-hit invulnerability
   const invulnerable = !player.isDashing && player.invulnerabilityMs > 0;
   const flickerHidden =
-    !reducedFlash && invulnerable && Math.floor(simulation.runTicks / 3) % 2 === 1;
-  if (!flickerHidden) {
-    const angle = Math.atan2(player.lastDirection.y, player.lastDirection.x);
-    const shipAlpha = reducedFlash && invulnerable ? 0.5 : 1;
+    !fatalHold && !fatalDissolve && !reducedFlash && invulnerable && Math.floor(simulation.runTicks / 3) % 2 === 1;
+  const angle = Math.atan2(player.lastDirection.y, player.lastDirection.x);
+  if (fatalDissolve) {
+    const progress = Math.min(1, (simulation.outroTicks - OUTRO_HOLD_TICKS) / (OUTRO_TICKS - OUTRO_HOLD_TICKS));
+    drawDissolvingShip(ctx, px, py, angle, progress);
+  } else if (!flickerHidden) {
+    const shipAlpha = fatalHold ? 1 : reducedFlash && invulnerable ? 0.5 : 1;
     const strokeColor = player.isDashing ? '#FFFFFF' : '#00AEEF';
     const coreColor = player.isDashing ? '#E0F7FF' : '#F4FBFF';
     if (player.isDashing && player.dashRemainingMs > 0) {
