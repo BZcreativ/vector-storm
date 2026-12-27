@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {
     type ArenaShapeId,
     CIRCLE_RADIUS_LOGICAL,
@@ -115,7 +116,7 @@ export function createArenaChambers(
     return g;
   };
 
-  const cornerCapGeo = trackGeo(new THREE.BoxGeometry(0.84, 0.34, 0.84));
+  const cornerCapGeo = trackGeo(new RoundedBoxGeometry(0.84, 0.34, 0.84, 3, 0.07));
   const cornerInlayGeo = trackGeo(new THREE.BoxGeometry(0.34, 0.37, 0.34));
   const cornerNotchGeo = trackGeo(new THREE.BoxGeometry(0.13, 0.39, 0.13));
 
@@ -168,7 +169,7 @@ export function createArenaChambers(
     g.rotation.y = yawY;
 
     const core = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(Math.max(0.5, railLen - 0.14), 0.11, 0.27)),
+      trackGeo(new THREE.BoxGeometry(Math.max(0.5, railLen - 0.14), 0.08, 0.09)),
       matSet.coreMat,
     );
     core.castShadow = true;
@@ -208,7 +209,7 @@ export function createArenaChambers(
     const matSet = materials.frameMaterials[segmentId];
 
     const core = new THREE.Mesh(
-      trackGeo(new THREE.TubeGeometry(curve, tubularSegs, coreRadius, 8, false)),
+      trackGeo(new THREE.TubeGeometry(curve, tubularSegs, coreRadius * 0.35, 8, false)),
       matSet.coreMat,
     );
     core.renderOrder = 0;
@@ -275,7 +276,7 @@ export function createArenaChambers(
       const start = q.centerTheta - span * 0.5;
       const matSet = materials.frameMaterials[q.segmentId];
       const core = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(rRail, 0.17, 10, 28, span)),
+        trackGeo(new THREE.TorusGeometry(rRail, 0.06, 10, 64, span)),
         matSet.coreMat,
       );
       core.rotation.set(-Math.PI * 0.5, 0, start);
@@ -283,7 +284,7 @@ export function createArenaChambers(
       core.renderOrder = 0;
 
       const shell = new THREE.Mesh(
-        trackGeo(createMineralTorusArcGeometry(rRail, 0.31, 16, 32, span)),
+        trackGeo(createMineralTorusArcGeometry(rRail, 0.29, 20, 64, span)),
         matSet.fullShellMat,
       );
       shell.rotation.set(-Math.PI * 0.5, 0, start);
@@ -518,7 +519,7 @@ export function createArenaChambers(
       const start = q.centerTheta - span * 0.5;
       const matSet = materials.frameMaterials[q.segmentId];
       const core = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(rRim, 0.16, 10, 28, span)),
+        trackGeo(new THREE.TorusGeometry(rRim, 0.06, 10, 64, span)),
         matSet.coreMat,
       );
       core.rotation.set(-Math.PI * 0.5, 0, start);
@@ -526,7 +527,7 @@ export function createArenaChambers(
       core.renderOrder = 0;
 
       const shell = new THREE.Mesh(
-        trackGeo(createMineralTorusArcGeometry(rRim, 0.29, 16, 30, span)),
+        trackGeo(createMineralTorusArcGeometry(rRim, 0.28, 20, 64, span)),
         matSet.fullShellMat,
       );
       shell.rotation.set(-Math.PI * 0.5, 0, start);
@@ -558,7 +559,7 @@ export function createArenaChambers(
       const tierR = rDeck * (1 - frac * 0.68);
       const tierY = -0.8 - frac * 7.8;
       const ringMatSet = materials.frameMaterials[tierColors[t]];
-      const ringGeo = trackGeo(new THREE.TorusGeometry(tierR, 0.22 - t * 0.02, 10, 56));
+      const ringGeo = trackGeo(new THREE.TorusGeometry(tierR, 0.07 - t * 0.006, 10, 72));
       const tierRing = new THREE.Mesh(ringGeo, ringMatSet.coreMat);
       tierRing.rotation.x = Math.PI * 0.5;
       tierRing.position.y = tierY;

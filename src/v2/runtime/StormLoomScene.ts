@@ -132,7 +132,7 @@ export function createStormLoomScene(
   renderer.domElement.style.display = 'block';
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = initialQuality === 'full';
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -166,6 +166,44 @@ export function createStormLoomScene(
 
   const instrumentWorld = buildSpatialInstrument(materials);
   scene.add(instrumentWorld.group);
+
+  // Deep backdrop below the arena: soft storm glow + faint concentric survey lines (one draw call)
+  const backdropGeo = new THREE.PlaneGeometry(150, 150);
+  const backdropMat = new THREE.ShaderMaterial({
+    depthWrite: false,
+    uniforms: { uTime: materials.sharedUniforms.uTime, uEscalation: materials.sharedUniforms.uEscalation },
+    vertexShader: /* glsl */ `
+      varying vec2 vPos;
+      void main() {
+        vPos = position.xy;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vPos;
+      uniform float uTime;
+      uniform float uEscalation;
+      void main() {
+        float r = length(vPos);
+        float a = atan(vPos.y, vPos.x);
+        vec3 calm = mix(vec3(0.016, 0.010, 0.052), vec3(0.002, 0.018, 0.030), 0.5 + 0.5 * sin(a + uTime * 0.05));
+        vec3 storm = vec3(0.062, 0.008, 0.058);
+        vec3 glow = mix(calm, storm, uEscalation * uEscalation * 0.8);
+        float swirl = 0.5 + 0.5 * sin(a * 3.0 - r * 0.22 + uTime * (0.12 + uEscalation * 0.5));
+        vec3 col = vec3(0.0025, 0.0035, 0.0070) + glow * exp(-r * 0.045) * (0.35 + swirl * 0.9);
+        float d = abs(fract(r / 3.4) - 0.5) * 3.4;
+        float line = 1.0 - smoothstep(0.0, fwidth(r) * 1.4 + 0.02, d);
+        col += glow * line * 1.3 * exp(-r * 0.025);
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const backdrop = new THREE.Mesh(backdropGeo, backdropMat);
+  backdrop.rotation.x = -Math.PI * 0.5;
+  backdrop.position.y = -13;
+  backdrop.renderOrder = -10;
+  scene.add(backdrop);
 
   const playerRig = createPlayerEntity(materials);
   scene.add(playerRig.group);
@@ -505,6 +543,8 @@ export function createStormLoomScene(
     curbGeo.dispose();
     curbMat.dispose();
     curbTex.dispose();
+    backdropGeo.dispose();
+    backdropMat.dispose();
     spawnRippleGeo.dispose();
     spawnRippleMat.dispose();
     liveHazards.dispose();

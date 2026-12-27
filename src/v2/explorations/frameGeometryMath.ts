@@ -217,3 +217,34 @@ export function createMineralTorusArcGeometry(
   geo.setAttribute('aEdge', new THREE.BufferAttribute(edgeAttr, 1));
   return geo;
 }
+
+/**
+ * Machined band ring in the XZ plane: rounded-rectangle cross-section swept around +Y.
+ * Support points beside each rounded corner keep the broad faces flat under smooth normals.
+ */
+export function createBandRingGeometry(
+  radius: number,
+  width: number,
+  height: number,
+  bevel: number,
+  segments = 128,
+  thetaLength = Math.PI * 2,
+): THREE.BufferGeometry {
+  const hw = width * 0.5;
+  const hh = height * 0.5;
+  const points: THREE.Vector2[] = [];
+  const corners: readonly [number, number, number][] = [
+    [hw - bevel, hh - bevel, 0],
+    [-hw + bevel, hh - bevel, Math.PI * 0.5],
+    [-hw + bevel, -hh + bevel, Math.PI],
+    [hw - bevel, -hh + bevel, Math.PI * 1.5],
+  ];
+  for (const [cx, cy, start] of corners) {
+    for (let i = 0; i <= 3; i += 1) {
+      const a = start + (i / 3) * Math.PI * 0.5;
+      points.push(new THREE.Vector2(radius + cx + Math.cos(a) * bevel, cy + Math.sin(a) * bevel));
+    }
+  }
+  points.push(points[0].clone());
+  return new THREE.LatheGeometry(points, segments, 0, thetaLength);
+}

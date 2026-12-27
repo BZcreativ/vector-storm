@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {
   createChamferedBarGeometry,
   FRAME_BAR_SPAN,
@@ -113,7 +114,7 @@ export function createSharedArenaAndLighting(materials: StormMaterials): SharedA
   const shellBarGeo = trackGeo(
     createChamferedBarGeometry(FRAME_BAR_SPAN, FRAME_CURB_WIDTH, FRAME_CURB_HEIGHT, 0.085),
   );
-  const coreBarGeo = trackGeo(new THREE.BoxGeometry(FRAME_BAR_SPAN - 0.12, 0.11, 0.28));
+  const coreBarGeo = trackGeo(new THREE.BoxGeometry(FRAME_BAR_SPAN - 0.12, 0.08, 0.09));
   const auraBarGeo = trackGeo(
     createChamferedBarGeometry(FRAME_BAR_SPAN, FRAME_CURB_WIDTH + 0.28, FRAME_CURB_HEIGHT + 0.16, 0.13),
   );
@@ -175,7 +176,7 @@ export function createSharedArenaAndLighting(materials: StormMaterials): SharedA
   arenaGroup.add(floorSpillMesh);
 
   // Sculptural corner chamfered Porcelain datum caps + outer Obsidian under-step
-  const cornerCapGeo = trackGeo(new THREE.BoxGeometry(0.96, 0.34, 0.96));
+  const cornerCapGeo = trackGeo(new RoundedBoxGeometry(0.96, 0.34, 0.96, 3, 0.07));
   const cornerInlayGeo = trackGeo(new THREE.BoxGeometry(0.38, 0.37, 0.38));
   const cornerNotchGeo = trackGeo(new THREE.BoxGeometry(0.14, 0.39, 0.14));
   const corners = [

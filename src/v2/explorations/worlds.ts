@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {
+  createBandRingGeometry,
   createMineralTorusArcGeometry,
   RING2_ARC_OSC_AMP,
   RING2_ARC_OSC_FREQ,
@@ -399,6 +401,37 @@ export function buildLivingMembrane(materials: StormMaterials): WorldEnvironment
  * precision tick ladders, suspended plumb-weights, gyroscopic storm core,
  * plus <=20% accent porcelain slabs (A) and tension filaments / membrane sails (B).
  */
+const CHANNEL_CALM = new THREE.Color(0x7d6bff);
+const CHANNEL_STORM = new THREE.Color(0xff4fe0);
+
+/** Additive ring glow that falls off either side of `radius` (stands in for a bloom pass). */
+function createSoftBandMaterial(color: THREE.Color, radius: number, reach: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uColor: { value: color }, uRadius: { value: radius }, uReach: { value: reach } },
+    vertexShader: /* glsl */ `
+      varying vec2 vPos;
+      void main() {
+        vPos = position.xy;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vPos;
+      uniform vec3 uColor;
+      uniform float uRadius;
+      uniform float uReach;
+      void main() {
+        float t = clamp(1.0 - abs(length(vPos) - uRadius) / uReach, 0.0, 1.0);
+        gl_FragColor = vec4(uColor * t * t * t * 0.55, 1.0);
+      }
+    `,
+  });
+}
+
 export function buildSpatialInstrument(materials: StormMaterials): WorldEnvironment {
   const group = new THREE.Group();
   group.name = 'World_SpatialInstrument';
@@ -439,30 +472,41 @@ export function buildSpatialInstrument(materials: StormMaterials): WorldEnvironm
 
   // Ring 1 (r = 16.6) — Bright Porcelain outer caliper ring + inner dark brushed-metal race
   const r1Porcelain = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(16.6, 0.3, 10, 96)),
-    materials.porcelainFrame,
+    trackGeo(createBandRingGeometry(16.6, 0.95, 0.42, 0.09, 144)),
+    materials.obsidianStructure,
   );
-  r1Porcelain.rotation.x = Math.PI * 0.5;
   r1Porcelain.castShadow = true;
   ring1Group.add(r1Porcelain);
 
   const r1Metal = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(16.05, 0.16, 8, 96)),
-    materials.brushedMetal,
+    trackGeo(createBandRingGeometry(15.98, 0.12, 0.5, 0.05, 144)),
+    materials.porcelainFrame,
   );
-  r1Metal.rotation.x = Math.PI * 0.5;
   ring1Group.add(r1Metal);
+
+  // Inlaid light channel (violet -> magenta as the storm builds; vermilion stays reserved for lethal)
+  const channelMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+  const r1Channel = new THREE.Mesh(trackGeo(createBandRingGeometry(16.72, 0.09, 0.06, 0.02, 144)), channelMat);
+  r1Channel.position.y = 0.21;
+  ring1Group.add(r1Channel);
+  const channelHalo = new THREE.Mesh(
+    trackGeo(new THREE.RingGeometry(15.5, 17.94, 144, 1)),
+    trackMat(createSoftBandMaterial(channelMat.color, 16.72, 1.2)),
+  );
+  channelHalo.rotation.x = -Math.PI * 0.5;
+  channelHalo.position.y = 0.26;
+  ring1Group.add(channelHalo);
 
   // Precision evenly spaced vernier tick ladders on Ring 1 (InstancedMesh; Opus 5.5 repetition cue)
   const tickCount = 40;
-  const tickGeo = trackGeo(new THREE.BoxGeometry(0.11, 0.26, 0.62));
-  const tickInst = new THREE.InstancedMesh(tickGeo, materials.porcelainMatte, tickCount);
+  const tickGeo = trackGeo(new THREE.BoxGeometry(0.05, 0.05, 0.34));
+  const tickInst = new THREE.InstancedMesh(tickGeo, materials.porcelainFrame, tickCount);
   const dummy = new THREE.Object3D();
   const updateVernierTicks = (desyncTimeSec: number | null) => {
     for (let i = 0; i < tickCount; i++) {
       const a = (i / tickCount) * Math.PI * 2;
       const jitter = desyncTimeSec !== null ? Math.sin(desyncTimeSec * 18 + i * 1.7) * 0.22 : 0;
-      dummy.position.set(Math.cos(a) * 16.6, 0.22 + jitter, Math.sin(a) * 16.6);
+      dummy.position.set(Math.cos(a) * 16.36, 0.23 + jitter, Math.sin(a) * 16.36);
       dummy.rotation.set(jitter * 0.6, -a + Math.PI * 0.5, 0);
       dummy.scale.set(1, i % 4 === 0 ? 1.7 : 1.0, i % 4 === 0 ? 1.5 : 1.0);
       dummy.updateMatrix();
@@ -474,7 +518,7 @@ export function buildSpatialInstrument(materials: StormMaterials): WorldEnvironm
   ring1Group.add(tickInst);
 
   // 4 Orthogonal Trunnion Bearing Houses + Amber index bars on Ring 1
-  const trunnionGeo = trackGeo(new THREE.BoxGeometry(1.25, 0.68, 1.45));
+  const trunnionGeo = trackGeo(new RoundedBoxGeometry(1.35, 0.62, 1.7, 3, 0.14));
   const indexGeo = trackGeo(new THREE.BoxGeometry(0.26, 0.76, 0.48));
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2;
@@ -492,14 +536,13 @@ export function buildSpatialInstrument(materials: StormMaterials): WorldEnvironm
 
   // Ring 2 (r = 18.9) — Sweeping elevated dark-metal & porcelain arc gimbal
   const r2Metal = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(RING2_RADIUS, 0.25, 10, 96)),
-    materials.brushedMetal,
+    trackGeo(createBandRingGeometry(RING2_RADIUS, 0.42, 0.42, 0.12, 144)),
+    materials.obsidianStructure,
   );
-  r2Metal.rotation.x = Math.PI * 0.5;
   r2MetalSpinGroup.add(r2Metal);
 
   // Two Translucent Coloured Mineral Curved Ring Segments locked to Left (Volt Green) & Right (Amber Orange)
-  const collarGeo = trackGeo(new THREE.TorusGeometry(0.45, 0.055, 8, 18));
+  const collarGeo = trackGeo(new THREE.TorusGeometry(0.32, 0.06, 12, 32));
   const arcNodes: {
     shell: THREE.Mesh;
     aura: THREE.Mesh;
@@ -518,7 +561,7 @@ export function buildSpatialInstrument(materials: StormMaterials): WorldEnvironm
     arcGroup.name = name;
 
     const core = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(RING2_RADIUS, 0.29, 10, 36, arcLength)),
+      trackGeo(new THREE.TorusGeometry(RING2_RADIUS, 0.075, 12, 96, arcLength)),
       matSet.coreMat,
     );
     core.rotation.set(-Math.PI * 0.5, 0, startTheta);
@@ -526,7 +569,7 @@ export function buildSpatialInstrument(materials: StormMaterials): WorldEnvironm
     core.renderOrder = 0;
 
     const shell = new THREE.Mesh(
-      trackGeo(createMineralTorusArcGeometry(RING2_RADIUS, 0.43, 18, 44, arcLength)),
+      trackGeo(createMineralTorusArcGeometry(RING2_RADIUS, 0.3, 24, 96, arcLength)),
       matSet.fullShellMat,
     );
     shell.rotation.set(-Math.PI * 0.5, 0, startTheta);
@@ -535,7 +578,7 @@ export function buildSpatialInstrument(materials: StormMaterials): WorldEnvironm
     shell.renderOrder = 14 + renderIdx;
 
     const aura = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(RING2_RADIUS, 0.64, 14, 36, arcLength)),
+      trackGeo(new THREE.TorusGeometry(RING2_RADIUS, 0.75, 16, 72, arcLength)),
       matSet.auraMat,
     );
     aura.rotation.set(-Math.PI * 0.5, 0, startTheta);
@@ -579,7 +622,7 @@ export function buildSpatialInstrument(materials: StormMaterials): WorldEnvironm
 
   // Ring 3 (r = 20.6) — Monumental far-leaning Porcelain vertical measurement hoop & sighting vane
   const r3Porcelain = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(20.6, 0.28, 10, 96, Math.PI * 1.2)),
+    trackGeo(new THREE.TorusGeometry(20.6, 0.11, 16, 160, Math.PI * 1.2)),
     materials.porcelainFrame,
   );
   r3Porcelain.rotation.z = -Math.PI * 0.1;
@@ -646,11 +689,11 @@ export function buildSpatialInstrument(materials: StormMaterials): WorldEnvironm
   const gyroGroup = new THREE.Group();
   gyroGroup.position.set(0, 3.05, -18.2);
   const gyroOuter = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(3.4, 0.2, 8, 48)),
+    trackGeo(new THREE.TorusGeometry(3.4, 0.12, 16, 96)),
     materials.porcelainFrame,
   );
   const gyroInner = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(2.4, 0.15, 8, 40)),
+    trackGeo(new THREE.TorusGeometry(2.4, 0.09, 16, 80)),
     materials.brushedMetal,
   );
   const gyroSingularity: THREE.Mesh<THREE.OctahedronGeometry, THREE.Material> = new THREE.Mesh(
@@ -667,7 +710,8 @@ export function buildSpatialInstrument(materials: StormMaterials): WorldEnvironm
   // --- 3. Selected A Accents (<=20%): 4 Suspended Porcelain Monolith Piers ---
   const aSlabs: THREE.Mesh[] = [];
   const aFilaments: THREE.Mesh[] = [];
-  const aSlabGeo = trackGeo(new THREE.BoxGeometry(2.8, 6.6, 1.4));
+  const aSlabGeo = trackGeo(new RoundedBoxGeometry(2.8, 6.6, 1.0, 3, 0.16));
+  const aSeamGeo = trackGeo(new THREE.BoxGeometry(0.06, 5.6, 0.04));
   const aPositions = [
     new THREE.Vector3(-21.2, 1.2, -13.8),
     new THREE.Vector3(21.2, 1.2, -13.8),
@@ -675,7 +719,10 @@ export function buildSpatialInstrument(materials: StormMaterials): WorldEnvironm
     new THREE.Vector3(20.4, -1.6, 12.6),
   ];
   aPositions.forEach((p, idx) => {
-    const slab = new THREE.Mesh(aSlabGeo, materials.porcelainMatte);
+    const slab = new THREE.Mesh(aSlabGeo, materials.obsidianStructure);
+    const seam = new THREE.Mesh(aSeamGeo, channelMat);
+    seam.position.set(0, 0, 0.51);
+    slab.add(seam);
     slab.position.copy(p);
     slab.lookAt(0, p.y, 0);
     slab.castShadow = true;
@@ -773,6 +820,8 @@ export function buildSpatialInstrument(materials: StormMaterials): WorldEnvironm
 
       ring3Group.rotation.z = Math.sin(timeSec * (0.45 + escalation * 1.4)) * (0.04 + wobble * 0.14) * (1 - convergence * 0.5);
     }
+
+    channelMat.color.lerpColors(CHANNEL_CALM, CHANNEL_STORM, escalation).multiplyScalar(1.15 + grazePulse * 0.6);
 
     // Plumb-weights descend during final 50-60s tension countdown
     for (const p of plumbs) {

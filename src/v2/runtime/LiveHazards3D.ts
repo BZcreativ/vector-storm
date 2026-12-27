@@ -12,6 +12,8 @@ import {
 
 const POOL_CAPACITY = 64;
 const BEAM_FULL_WIDTH_WORLD = 22 * WORLD_UNITS_PER_LOGICAL; // 2 * 11u = 0.55 world units
+// Floor strip is wider than the lethal band so it can carry its own glow.
+const GLOW_SCALE = 5;
 const PULSE_HALF_WIDTH_WORLD = 7 * WORLD_UNITS_PER_LOGICAL; // 0.175 world units
 
 export interface LiveHazards3DRig {
@@ -44,16 +46,21 @@ function makeFloorSdfMaterial(
       uTime: sharedTime,
       uScroll: { value: scrollChevrons ? 1.0 : 0.0 },
       uOpacity: { value: 1.0 },
+      uGlowScale: { value: scrollChevrons ? 1.0 : GLOW_SCALE },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
+      varying float vFade;
       void main() {
         vUv = uv;
+        vFade = length(modelMatrix[2].xyz); // mesh.scale.z carries the fade
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
       varying vec2 vUv;
+      varying float vFade;
+      uniform float uGlowScale;
       uniform vec3 uColor;
       uniform vec3 uCore;
       uniform float uTime;
@@ -73,11 +80,72 @@ function makeFloorSdfMaterial(
           float alpha = clamp(border * 0.92 + bar * edge * 0.55 + 0.16 * edge, 0.0, 0.95) * uOpacity;
           gl_FragColor = vec4(col, alpha);
         } else {
-          float outerMask = 1.0 - smoothstep(0.92 - aa, 1.0, d);
-          float innerCore = 1.0 - smoothstep(0.28 - aa, 0.42, d);
-          vec3 col = mix(uColor * 1.18, uCore * 1.15, innerCore);
-          gl_FragColor = vec4(col, outerMask * 0.96 * uOpacity);
+          float e = d * uGlowScale; // 1.0 = exact lethal edge
+          float ea = max(fwidth(e), 0.02);
+          float body = 1.0 - smoothstep(1.0 - ea, 1.0 + ea, e);
+          float rim = body * smoothstep(0.70, 0.86, e);
+          float core = 1.0 - smoothstep(0.10, 0.46, e);
+          float glow = (1.0 - body) * pow(clamp(1.0 - (e - 1.0) / (uGlowScale - 1.0), 0.0, 1.0), 3.0);
+          vec3 col = mix(uColor * (0.62 + rim * 0.75), uCore * 1.25, core);
+          col = mix(col, uColor, glow);
+          gl_FragColor = vec4(col, (body * 0.97 + glow * 0.42) * vFade * uOpacity);
         }
+      }
+    `,
+  });
+}
+
+/**
+ * Pulse ring drawn at its true lethal width (+/- 7u) at every radius. The mesh is scaled by the
+ * outer lethal radius, so distances are recovered in world units; scale.z carries the fade.
+ */
+function makeRingSdfMaterial(colorHex: number, coreHex: number, alpha: number, halfWidth: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+    uniforms: {
+      uColor: { value: new THREE.Color(colorHex) },
+      uCore: { value: new THREE.Color(coreHex) },
+      uHalf: { value: halfWidth },
+      uAlpha: { value: alpha },
+    },
+    vertexShader: /* glsl */ `
+      varying float vOuter;
+      varying vec2 vPosLocal;
+      varying vec2 vDeck;
+      varying float vFade;
+      void main() {
+        float outer = length(modelMatrix[0].xyz);
+        vOuter = outer;
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vDeck = worldPos.xz;
+        vFade = length(modelMatrix[2].xyz);
+        vPosLocal = position.xy * outer;
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying float vOuter;
+      varying vec2 vPosLocal;
+      varying vec2 vDeck;
+      varying float vFade;
+      uniform vec3 uColor;
+      uniform vec3 uCore;
+      uniform float uHalf;
+      uniform float uAlpha;
+      void main() {
+        if (max(abs(vDeck.x), abs(vDeck.y)) > 10.0) discard;
+        float e = abs(length(vPosLocal) - (vOuter - uHalf)) / uHalf; // 1.0 = exact lethal edge
+        float ea = max(fwidth(e), 0.02);
+        float body = 1.0 - smoothstep(1.0 - ea, 1.0 + ea, e);
+        float core = 1.0 - smoothstep(0.15, 0.55, e);
+        float glow = (1.0 - body) * pow(clamp(1.0 - (e - 1.0) / 5.0, 0.0, 1.0), 3.0);
+        vec3 col = mix(uColor, uCore * 1.2, core * body);
+        gl_FragColor = vec4(col, (body * 0.96 + glow * 0.42) * uAlpha * vFade);
       }
     `,
   });
@@ -121,16 +189,16 @@ export function createLiveHazards3D(materials: StormMaterials): LiveHazards3DRig
 
   // Shared unit geometries (scaled cleanly per hazard, 0 rebuilds)
   const unitFloorGeo = trackGeo(new THREE.PlaneGeometry(1, BEAM_FULL_WIDTH_WORLD, 1, 1));
-  const unitBladeGeo = trackGeo(new THREE.BoxGeometry(0.11, 0.72, 1));
+  const unitBladeGeo = trackGeo(new THREE.BoxGeometry(0.07, 0.34, 1));
   const unitSpineGeo = trackGeo(new THREE.BoxGeometry(0.045, 0.16, 1));
   const unitWireGeo = trackGeo(new THREE.CylinderGeometry(0.025, 0.025, 1, 6));
   const unitWallGeo = trackGeo(new THREE.PlaneGeometry(1, 2.5));
   const unitRailGeo = trackGeo(new THREE.BoxGeometry(1, 0.065, 0.085));
-  const pylonBodyGeo = trackGeo(new THREE.CylinderGeometry(0.12, 0.21, 1.15, 6));
+  const pylonBodyGeo = trackGeo(new THREE.CylinderGeometry(0.1, 0.24, 0.9, 20));
   const pylonCapGeo = trackGeo(new THREE.OctahedronGeometry(0.17, 0));
 
   // Unit Ring (scaled by outerR): inner/outer approx matches +/- 7u around nominal radius
-  const ringBandGeo = trackGeo(new THREE.RingGeometry(0.88, 1.0, 64));
+  const ringBandGeo = trackGeo(new THREE.RingGeometry(0.5, 1.35, 96));
   const ringWakeGeo = trackGeo(new THREE.RingGeometry(1.03, 1.06, 64));
   const ringCurtainGeo = trackGeo(new THREE.CylinderGeometry(0.94, 0.99, 1.0, 56, 1, true));
   ringCurtainGeo.translate(0, 0.5, 0);
@@ -151,7 +219,7 @@ export function createLiveHazards3D(materials: StormMaterials): LiveHazards3DRig
   const bladeLethalMat = materials.createFresnelMaterial({
     baseColor: PALETTE.VERMILION,
     rimColor: PALETTE.PORCELAIN,
-    opacity: 0.76,
+    opacity: 0.4,
     fresnelPower: 2.2,
   });
   const wallRedMat = materials.createFresnelMaterial({
@@ -173,28 +241,8 @@ export function createLiveHazards3D(materials: StormMaterials): LiveHazards3DRig
     fresnelPower: 2.5,
   });
 
-  const ringLethalFloorMat = trackMat(
-    new THREE.MeshBasicMaterial({
-      color: new THREE.Color(PALETTE.VERMILION).multiplyScalar(1.18),
-      transparent: true,
-      opacity: 0.92,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -3,
-      polygonOffsetUnits: -3,
-    }),
-  );
-  const ringTelegraphMat = trackMat(
-    new THREE.MeshBasicMaterial({
-      color: PALETTE.AMBER,
-      transparent: true,
-      opacity: 0.85,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -3,
-      polygonOffsetUnits: -3,
-    }),
-  );
+  const ringLethalFloorMat = trackMat(makeRingSdfMaterial(PALETTE.VERMILION, PALETTE.PORCELAIN, 1, PULSE_HALF_WIDTH_WORLD));
+  const ringTelegraphMat = trackMat(makeRingSdfMaterial(PALETTE.AMBER, PALETTE.AMBER, 0.9, 0.045));
   const ringWakeMat = trackMat(
     new THREE.MeshBasicMaterial({
       color: PALETTE.AMBER,
@@ -206,17 +254,6 @@ export function createLiveHazards3D(materials: StormMaterials): LiveHazards3DRig
       polygonOffsetUnits: -2,
     }),
   );
-  const fadeFloorMat = trackMat(
-    new THREE.MeshBasicMaterial({
-      color: PALETTE.PORCELAIN,
-      transparent: true,
-      opacity: 0.28,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-    }),
-  );
-
   const slots: HazardSlot[] = [];
   for (let i = 0; i < POOL_CAPACITY; i += 1) {
     const root = new THREE.Group();
@@ -321,6 +358,7 @@ export function createLiveHazards3D(materials: StormMaterials): LiveHazards3DRig
     const isTelegraph = hazard.phase === 'TELEGRAPH';
     const isFade = hazard.phase === 'FADE';
     const isLethal = hazard.phase === 'LETHAL';
+    const fade = isFade ? Math.max(0.001, 1 - hazard.elapsedMs / Math.max(1, hazard.fadeMs)) : 1;
 
     if (hazard.kind === 'PULSE_RING') {
       slot.beamGroup.visible = false;
@@ -340,8 +378,8 @@ export function createLiveHazards3D(materials: StormMaterials): LiveHazards3DRig
         slot.ringOrigin.visible = true;
       } else {
         const lethalR = Math.max(0.28, hazard.radius * WORLD_UNITS_PER_LOGICAL + PULSE_HALF_WIDTH_WORLD);
-        slot.ringFloor.material = isFade ? fadeFloorMat : ringLethalFloorMat;
-        slot.ringFloor.scale.setScalar(lethalR);
+        slot.ringFloor.material = ringLethalFloorMat;
+        slot.ringFloor.scale.set(lethalR, lethalR, fade);
         slot.ringWake.visible = isLethal;
         slot.ringWake.scale.setScalar(lethalR);
         slot.ringCurtain.visible = isLethal && perfMode === 'full';
@@ -375,7 +413,7 @@ export function createLiveHazards3D(materials: StormMaterials): LiveHazards3DRig
     // Grounded contact strip (unit PlaneGeometry is length-along-X, width-along-Y -> rotated -PI/2 X)
     slot.beamFloor.position.set(mx, isTelegraph ? 0.014 : 0.019, mz);
     slot.beamFloor.rotation.set(-Math.PI * 0.5, 0, -yawZ);
-    slot.beamFloor.scale.set(len, 1, 1);
+    slot.beamFloor.scale.set(len, isTelegraph ? 1 : GLOW_SCALE, fade);
 
     const isCrossfire = hazard.kind === 'CROSSFIRE_VECTOR';
     const isCyanVariant = isCrossfire && hazard.variant === 'CYAN';
@@ -408,11 +446,7 @@ export function createLiveHazards3D(materials: StormMaterials): LiveHazards3DRig
     slot.pylonB.scale.setScalar(isFade ? 0.65 : 1.0);
 
     if (isCrossfire) {
-      slot.beamFloor.material = isFade
-        ? fadeFloorMat
-        : isCyanVariant
-          ? crossCyanFloorMat
-          : crossRedFloorMat;
+      slot.beamFloor.material = isCyanVariant ? crossCyanFloorMat : crossRedFloorMat;
       slot.beamBlade.visible = false;
       slot.beamSpine.visible = false;
 
@@ -436,7 +470,7 @@ export function createLiveHazards3D(materials: StormMaterials): LiveHazards3DRig
       }
     } else {
       // SWEEP_BEAM LETHAL / FADE
-      slot.beamFloor.material = isFade ? fadeFloorMat : sweepLethalFloorMat;
+      slot.beamFloor.material = sweepLethalFloorMat;
       slot.crossWall.visible = false;
       slot.crossTopRail.visible = false;
       slot.crossBotRail.visible = false;

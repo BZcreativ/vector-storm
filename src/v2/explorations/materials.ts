@@ -71,16 +71,16 @@ export function createStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Te
   pmrem.compileEquirectangularShader();
 
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x121720);
+  envScene.background = new THREE.Color(0x05070c);
 
   const softboxGeo = new THREE.PlaneGeometry(1, 1);
 
   // Main overhead-rear warm Porcelain softbox (positioned +Z / +Y behind camera)
   const keyCard = new THREE.Mesh(
     softboxGeo,
-    new THREE.MeshBasicMaterial({ color: 0xf4efe6, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff4e6).multiplyScalar(7), side: THREE.DoubleSide }),
   );
-  keyCard.scale.set(22, 14, 1);
+  keyCard.scale.set(24, 2.2, 1);
   keyCard.position.set(-4, 14, 12);
   keyCard.lookAt(0, 0, 0);
   envScene.add(keyCard);
@@ -88,9 +88,9 @@ export function createStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Te
   // Secondary Mineral Violet cool architectural side fill (-X)
   const fillCard = new THREE.Mesh(
     softboxGeo,
-    new THREE.MeshBasicMaterial({ color: 0x6f688a, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7a4dff).multiplyScalar(6), side: THREE.DoubleSide }),
   );
-  fillCard.scale.set(16, 10, 1);
+  fillCard.scale.set(16, 3, 1);
   fillCard.position.set(-16, 6, -4);
   fillCard.lookAt(0, 0, 0);
   envScene.add(fillCard);
@@ -98,12 +98,22 @@ export function createStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Te
   // Warm crisp Porcelain edge rim card (+X / -Z) to pick out far slab/gimbal chamfers
   const rimCard = new THREE.Mesh(
     softboxGeo,
-    new THREE.MeshBasicMaterial({ color: 0xcfc8bc, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0x35d8ff).multiplyScalar(6), side: THREE.DoubleSide }),
   );
-  rimCard.scale.set(18, 6, 1);
+  rimCard.scale.set(18, 2.4, 1);
   rimCard.position.set(14, 5, -14);
   rimCard.lookAt(0, 0, 0);
   envScene.add(rimCard);
+
+  // Broad overhead panel: what upward-facing metal reflects from the gameplay camera
+  const topCard = new THREE.Mesh(
+    softboxGeo,
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0x8fa6d8).multiplyScalar(0.9), side: THREE.DoubleSide }),
+  );
+  topCard.scale.set(34, 9, 1);
+  topCard.position.set(0, 16, -13);
+  topCard.lookAt(0, 0, 0);
+  envScene.add(topCard);
 
   const envRT = pmrem.fromScene(envScene, 0.04);
   softboxGeo.dispose();
@@ -266,9 +276,9 @@ export function createStormMaterials(): StormMaterials {
 
   const porcelainMatte = trackMat(
     new THREE.MeshStandardMaterial({
-      color: PALETTE.PORCELAIN,
-      roughness: 0.72,
-      metalness: 0.05,
+      color: 0x8d95a6,
+      roughness: 0.34,
+      metalness: 0.9,
       bumpMap: ceramicBump,
       bumpScale: 0.015,
     }),
@@ -276,10 +286,10 @@ export function createStormMaterials(): StormMaterials {
 
   const porcelainFrame = trackMat(
     new THREE.MeshStandardMaterial({
-      color: PALETTE.PORCELAIN_BRIGHT,
-      roughness: 0.56,
-      metalness: 0.08,
-      emissive: 0x1a1814,
+      color: 0xb4bccb,
+      roughness: 0.26,
+      metalness: 1.0,
+      emissive: 0x0c1018,
       emissiveIntensity: 0.35,
       bumpMap: ceramicBump,
       bumpScale: 0.01,
@@ -296,9 +306,9 @@ export function createStormMaterials(): StormMaterials {
 
   const obsidianStructure = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x161c25,
-      roughness: 0.66,
-      metalness: 0.22,
+      color: 0x141a24,
+      roughness: 0.36,
+      metalness: 0.75,
       bumpMap: ceramicBump,
       bumpScale: 0.02,
     }),
@@ -317,10 +327,10 @@ export function createStormMaterials(): StormMaterials {
   const deckMaterial = trackMat(
     new THREE.MeshStandardMaterial({
       map: deckAlbedo,
-      roughness: 0.55,
+      roughness: 0.5,
       roughnessMap: deckRoughness,
-      metalness: 0.18,
-      envMapIntensity: 0.85,
+      metalness: 0.3,
+      envMapIntensity: 0.4,
     }),
   );
 
@@ -346,8 +356,8 @@ export function createStormMaterials(): StormMaterials {
     new THREE.MeshStandardMaterial({
       color: PALETTE.MINERAL_VIOLET,
       emissive: PALETTE.MINERAL_VIOLET,
-      emissiveIntensity: 0.35,
-      roughness: 0.42,
+      emissiveIntensity: 1.5,
+      roughness: 0.3,
       metalness: 0.28,
     }),
   );
@@ -432,12 +442,12 @@ export function createStormMaterials(): StormMaterials {
     },
     outerRightAmber: {
       edgeGlow: 1.16,
-      rimGlow: 0.78,
-      absorb: 1.65,
+      rimGlow: 1.05,
+      absorb: 0.95,
       bodyAlpha: 0.38,
       rimAlpha: 0.90,
-      coreEmissive: 0.24,
-      auraOpacity: 0.28,
+      coreEmissive: 0.34,
+      auraOpacity: 0.40,
     },
   };
 
@@ -507,19 +517,19 @@ export function createStormMaterials(): StormMaterials {
           vec3 deepMineral = uMineralTint * exp(-uMineralAbsorb * (opticalDepth - 0.50) * vec3(0.46, 0.48, 0.44));
           float backShade = gl_FrontFacing ? 1.0 : 0.58;
           // Keep diffuse low so overhead key light doesn't chalk out translucent crystal
-          diffuseColor.rgb = deepMineral * 0.22 * backShade;
+          diffuseColor.rgb = deepMineral * 0.10 * backShade;
 
           float caustic = 0.5 + 0.5 * sin((vMineralWorldPos.x * 0.55 + vMineralWorldPos.z * 0.48) - uMineralTime * 0.42);
           float edgeMask = clamp(vEdge, 0.0, 1.0);
           float fresnel = 0.04 + 0.96 * pow(1.0 - ndotv, 3.4);
 
           vec3 crispAccent = vec3(0.98, 0.97, 0.95);
-          vec3 edgeHighlight = mix(uMineralTint, crispAccent, edgeMask * 0.34 + fresnel * 0.22);
-          float interiorBand = (1.0 - edgeMask) * (0.18 + 0.08 * caustic) * uEdgeGlow;
+          vec3 edgeHighlight = mix(uMineralTint, crispAccent, edgeMask * 0.10 + fresnel * 0.10);
+          float interiorBand = (1.0 - edgeMask) * (0.10 + 0.10 * caustic) * uEdgeGlow;
           float pulseGain = 1.0 + uFramePulse * uPulseScale;
           totalEmissiveRadiance = (deepMineral * interiorBand + edgeHighlight * (edgeMask * uEdgeGlow + fresnel * uRimGlow) * pulseGain) * (gl_FrontFacing ? 1.0 : 0.48);
 
-          diffuseColor.a = clamp(mix(uBodyAlpha, uRimAlpha, max(fresnel * 0.92, edgeMask * 0.85)), 0.26, 0.95);
+          diffuseColor.a = clamp(mix(uBodyAlpha, uRimAlpha, max(fresnel * 0.92, edgeMask * 0.6)), 0.26, 0.95);
           `,
         );
     };
@@ -585,7 +595,7 @@ export function createStormMaterials(): StormMaterials {
       new THREE.MeshStandardMaterial({
         color: new THREE.Color(hex).multiplyScalar(0.14),
         emissive: new THREE.Color(hex),
-        emissiveIntensity: tuning.coreEmissive,
+        emissiveIntensity: tuning.coreEmissive * 12,
         roughness: 0.22,
         metalness: 0.65,
         envMapIntensity: 0.85,
@@ -695,10 +705,10 @@ export function createStormMaterials(): StormMaterials {
           float taperZ = smoothstep(0.0, 1.35, 10.0 - abs(z));
 
           // Halve Top Red floor spill so hazards near -Z stay razor-clear
-          float wTop = exp(-dTop / 1.05) * taperX * 0.13;
-          float wBot = exp(-dBot / 1.05) * taperX * 0.26;
-          float wLeft = exp(-dLeft / 1.05) * taperZ * 0.26;
-          float wRight = exp(-dRight / 1.05) * taperZ * 0.26;
+          float wTop = exp(-dTop / 1.05) * taperX * 0.20;
+          float wBot = exp(-dBot / 1.05) * taperX * 0.42;
+          float wLeft = exp(-dLeft / 1.05) * taperZ * 0.42;
+          float wRight = exp(-dRight / 1.05) * taperZ * 0.42;
 
           vec3 col = (uTopRed * wTop + uBotBlue * wBot + uLeftViolet * wLeft + uRightTeal * wRight) * uIntensityScale;
           float alpha = clamp((wTop + wBot + wLeft + wRight) * uIntensityScale, 0.0, 0.48);

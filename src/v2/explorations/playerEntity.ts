@@ -160,6 +160,9 @@ export function createPlayerEntity(materials: StormMaterials): PlayerEntityRig {
   coreMesh.scale.set(0.96, 1.18, 1.12);
   body.add(coreMesh);
 
+  // Core draws over beams so the player never loses the ship
+  coreMesh.renderOrder = 60;
+
   // Fresnel rim mantle wrapping core
   const mantleMat = materials.createFresnelMaterial({
     baseColor: PALETTE.VOLT_LIME,
