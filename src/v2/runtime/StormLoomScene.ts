@@ -24,6 +24,7 @@ import {
   stepChoreography,
   triggerGrazePulse,
 } from './Choreography';
+import {createArenaEffects3D} from './ArenaEffects3D';
 import {createLiveHazards3D} from './LiveHazards3D';
 import {
   computeRenderPixelRatio,
@@ -211,6 +212,9 @@ export function createStormLoomScene(
   const liveHazards = createLiveHazards3D(materials);
   scene.add(liveHazards.group);
 
+  const arenaEffects = createArenaEffects3D();
+  scene.add(arenaEffects.group);
+
   // --- Front Porcelain Curb Engraved 3-Segment Onboarding Plate ---
   const curbCanvas = document.createElement('canvas');
   curbCanvas.width = 1536;
@@ -240,6 +244,7 @@ export function createStormLoomScene(
     color: PALETTE.VOLT_LIME,
     transparent: true,
     opacity: 0,
+    blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
     depthWrite: false,
     polygonOffset: true,
@@ -280,6 +285,7 @@ export function createStormLoomScene(
   const applyArenaShape = (shape: ArenaShapeId) => {
     activeArenaShape = shape;
     chambers.setShape(shape);
+    arenaEffects.setArenaShape(shape);
     if (shape === 'square') {
       curbPromptMesh.position.set(0, 0.228, 10.39);
       curbPromptMesh.scale.set(1, 1, 1);
@@ -358,14 +364,26 @@ export function createStormLoomScene(
       (simulation.state === 'TITLE' ? 0.92 : sample.curbOpacity * 0.95) +
       sample.curbPulse * 0.05;
 
-    // Spawn ripple & STORM CLEARED curb pulse
-    if (sample.spawnRipple > 0 && isRunning) {
+    const burst = arenaEffects.update(simulation, alpha, dtSec, visualElapsedSec, reducedFlash);
+    arenaEffects.group.visible = isRunning;
+
+    // Ship-break shockwave, spawn ripple & STORM CLEARED curb pulse
+    if (burst > 0 && !reducedFlash) {
+      spawnRippleMesh.position.x = logicalToWorldX(simulation.player.position.x);
+      spawnRippleMesh.position.z = logicalToWorldZ(simulation.player.position.y);
+      spawnRippleMesh.visible = true;
+      spawnRippleMesh.scale.setScalar(0.6 + (1 - (1 - burst) ** 3) * 6);
+      spawnRippleMat.color.setHex(PALETTE.VOLT_LIME);
+      spawnRippleMat.opacity = (1 - burst) ** 2;
+    } else if (sample.spawnRipple > 0 && isRunning) {
+      spawnRippleMesh.position.set(0, 0.025, 0);
       spawnRippleMesh.visible = true;
       const rScale = 0.6 + sample.spawnRipple * 5.2;
       spawnRippleMesh.scale.setScalar(rScale);
       spawnRippleMat.color.setHex(PALETTE.VOLT_LIME);
       spawnRippleMat.opacity = (1 - sample.spawnRipple) * 0.72;
     } else if (sample.curbPulse > 0.02 && !reducedFlash) {
+      spawnRippleMesh.position.set(0, 0.025, 0);
       spawnRippleMesh.visible = true;
       spawnRippleMesh.scale.setScalar(2.0 + sample.curbPulse * 9.5);
       spawnRippleMat.color.setHex(PALETTE.PORCELAIN);
@@ -391,6 +409,8 @@ export function createStormLoomScene(
 
     if (isRunning) {
       playerRig.group.visible = true;
+      // Shrunk, not hidden: hiding the rig removes its light and forces a shader rebuild mid-run
+      playerRig.group.scale.setScalar(burst > 0 ? 0.001 : 1);
       const interpX =
         simulation.player.prevPosition.x +
         (simulation.player.position.x - simulation.player.prevPosition.x) * alpha;
@@ -548,6 +568,7 @@ export function createStormLoomScene(
     spawnRippleGeo.dispose();
     spawnRippleMat.dispose();
     liveHazards.dispose();
+    arenaEffects.dispose();
     playerRig.dispose();
     instrumentWorld.dispose();
     chambers.dispose();
