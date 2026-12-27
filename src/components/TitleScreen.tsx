@@ -1,4 +1,5 @@
-import {ARENA_SHAPES, type ArenaShapeId} from '../engine/ArenaShape';
+import type {ArenaShapeId} from '../engine/ArenaShape';
+import {ArenaPicker} from './ArenaPicker';
 import type {WaveProfile} from '../engine/WaveSchema';
 import type {QualityMode} from '../v2/runtime/v2Flags';
 import type {ScoreRecord} from '../utils/leaderboardStore';
@@ -91,6 +92,12 @@ export function TitleScreen({
         <span className="text-lg text-storm-paper/80">or press Enter</span>
       </div>
 
+      {!kiosk && onSelectArenaShape && (
+        <div className="mt-6">
+          <ArenaPicker value={selectedArenaShape} onChange={onSelectArenaShape} />
+        </div>
+      )}
+
       <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-3 text-lg">
         <div>
           <dt className="text-base text-storm-violet">Move</dt>
@@ -140,23 +147,6 @@ export function TitleScreen({
                 {profiles.map(p => (
                   <option key={p.id} value={p.id}>
                     {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {!kiosk && onSelectArenaShape && (
-            <label className="flex flex-col gap-1 text-base text-storm-violet">
-              Chamber
-              <select
-                name="chamber"
-                value={selectedArenaShape}
-                onChange={e => onSelectArenaShape(e.target.value as ArenaShapeId)}
-                className={CONTROL}
-              >
-                {ARENA_SHAPES.map(shape => (
-                  <option key={shape.id} value={shape.id}>
-                    {shape.code} {shape.name}
                   </option>
                 ))}
               </select>

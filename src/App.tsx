@@ -218,7 +218,7 @@ export default function App() {
     }
     const unlock = () => audioRef.current?.unlock();
     const onClick = (event: MouseEvent) => {
-      if (event.target instanceof Element && event.target.closest('button')) {
+      if (event.target instanceof Element && event.target.closest('button, input')) {
         audioRef.current?.playClick();
       }
     };
@@ -478,6 +478,14 @@ export default function App() {
     );
   }
 
+  const selectArena = (shape: ArenaShapeId) => {
+    setSelectedArenaShape(shape);
+    simulationRef.current.arenaShape = shape;
+    // Browsing arenas counts as activity, so the demo or title screen does not cut in.
+    sessionRef.current.titleIdleMs = 0;
+    markSessionResultsInput(sessionRef.current);
+  };
+
   const titleElement = (
     <TitleScreen
       kiosk={kiosk}
@@ -501,10 +509,7 @@ export default function App() {
       }}
       onToggleReducedFlash={() => setReducedFlash(v => !v)}
       onSelectProfile={setSelectedProfileId}
-      onSelectArenaShape={shape => {
-        setSelectedArenaShape(shape);
-        simulationRef.current.arenaShape = shape;
-      }}
+      onSelectArenaShape={selectArena}
       onOpenLeaderboardWindow={() => window.open('#/leaderboard', 'vectorstorm-leaderboard')}
       qualityMode={qualityMode}
       onToggleQuality={
@@ -524,6 +529,8 @@ export default function App() {
       coachingLine={coachingLine}
       badges={runBadges}
       personalBest={personalBest}
+      selectedArenaShape={selectedArenaShape}
+      onSelectArenaShape={kiosk ? undefined : selectArena}
       onSaveInitials={persistCurrentRun}
       onSkipInitials={() => {
         sessionRef.current.initialsOpen = false;

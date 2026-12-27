@@ -5,6 +5,8 @@ import type { ScoreRecord } from '../utils/leaderboardStore';
 import { buildCoachingLine, computeRunBadges, computeStormGrade } from '../engine/Coaching';
 import type { RunBadge } from '../engine/Coaching';
 import type { PersonalBestRecord } from '../utils/personalBestStore';
+import type { ArenaShapeId } from '../engine/ArenaShape';
+import { ArenaPicker } from './ArenaPicker';
 
 interface ResultsScreenProps {
   report: ScoutReport;
@@ -19,6 +21,8 @@ interface ResultsScreenProps {
   coachingLine?: string;
   badges?: RunBadge[];
   personalBest?: PersonalBestRecord;
+  selectedArenaShape: ArenaShapeId;
+  onSelectArenaShape?: (shape: ArenaShapeId) => void;
 }
 
 /** Engine labels arrive in capitals; the screen shows them in sentence case. */
@@ -38,6 +42,8 @@ export function ResultsScreen({
   coachingLine,
   badges = computeRunBadges(report),
   personalBest,
+  selectedArenaShape,
+  onSelectArenaShape,
 }: ResultsScreenProps) {
   const [slots, setSlots] = useState<[string, string, string]>(['A', 'A', 'A']);
   const [cursor, setCursor] = useState(0);
@@ -170,7 +176,7 @@ export function ResultsScreen({
           </ul>
         )}
 
-        <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-3 border-y border-storm-violet/30 py-4 sm:grid-cols-3">
+        <dl className="mt-4 grid grid-cols-2 gap-x-8 gap-y-3 border-y border-storm-violet/30 py-3 sm:grid-cols-3">
           {stats.map(([label, value]) => (
             <div key={label}>
               <dt className="text-base text-storm-violet">{label}</dt>
@@ -215,11 +221,11 @@ export function ResultsScreen({
           </div>
         ) : (
           <>
-            <p className="mt-6 max-w-xl text-2xl font-semibold leading-snug">
+            <p className="mt-4 max-w-xl text-2xl font-semibold leading-snug">
               <span className="block text-base font-normal text-storm-violet">Next run</span>
               {coachingLine ?? buildCoachingLine(report, null)}
             </p>
-            <div className="mt-6 flex flex-wrap items-stretch gap-3">
+            <div className="mt-4 flex flex-wrap items-end gap-3 lg:w-max lg:flex-nowrap">
               <button
                 type="button"
                 onClick={onRetry}
@@ -230,11 +236,18 @@ export function ResultsScreen({
               <button
                 type="button"
                 onClick={onTitle}
-                className="border border-storm-violet/50 bg-storm-ink px-6 text-lg font-semibold hover:border-storm-paper"
+                className="min-h-16 whitespace-nowrap border border-storm-violet/50 bg-storm-ink px-6 text-lg font-semibold hover:border-storm-paper"
               >
                 Main menu
               </button>
-              <span className="self-center pl-3 text-lg text-storm-paper/80">or press R</span>
+              {onSelectArenaShape && (
+                <div className="lg:ml-3">
+                  <ArenaPicker value={selectedArenaShape} onChange={onSelectArenaShape} />
+                </div>
+              )}
+              <span className="hidden whitespace-nowrap pb-4 pl-3 text-lg text-storm-paper/80 2xl:inline">
+                or press R
+              </span>
             </div>
           </>
         )}
