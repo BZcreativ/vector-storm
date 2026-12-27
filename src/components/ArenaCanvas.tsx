@@ -1,13 +1,13 @@
-import { useEffect, useRef } from 'react';
-import { createBotState, resetBotState, stepBot } from '../engine/Bot';
-import { stepSimulation, type InputFrame, type Simulation } from '../engine/Simulation';
-import { computeArenaViewport, screenToWorld, type ArenaViewport } from '../render/Coordinates';
-import { renderFrame } from '../render/Renderer';
-import type { PerfMonitor } from '../utils/perfMonitor';
-import type { HudSnapshot } from './AiBrainHud';
+import {type RefObject, useEffect, useRef} from 'react';
+import {createBotState, resetBotState, stepBot} from '../engine/Bot';
+import {type InputFrame, type Simulation, stepSimulation} from '../engine/Simulation';
+import {type ArenaViewport, computeArenaViewport, screenToWorld} from '../render/Coordinates';
+import {renderFrame} from '../render/Renderer';
+import type {PerfMonitor} from '../utils/perfMonitor';
+import type {HudSnapshot} from './AiBrainHud';
 
 interface ArenaCanvasProps {
-  simulationRef: React.MutableRefObject<Simulation>;
+  simulationRef: RefObject<Simulation>;
   mouseFollow: boolean;
   reducedFlash: boolean;
   pausedByOverlay?: boolean;

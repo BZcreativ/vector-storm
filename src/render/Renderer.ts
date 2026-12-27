@@ -1,6 +1,13 @@
-import type { Hazard } from '../engine/Hazards';
-import type { CalloutItem, ParticleItem, Simulation } from '../engine/Simulation';
-import { computeArenaViewport, LOGICAL_ARENA_SIZE, type ArenaViewport } from './Coordinates';
+import {
+    CIRCLE_RADIUS_LOGICAL,
+    CONE_RADIUS_LOGICAL,
+    ELLIPSOID_RX_LOGICAL,
+    ELLIPSOID_RY_LOGICAL,
+    getArenaLogicalPolygon,
+} from '../engine/ArenaShape';
+import type {Hazard} from '../engine/Hazards';
+import type {CalloutItem, ParticleItem, Simulation} from '../engine/Simulation';
+import {type ArenaViewport, computeArenaViewport, LOGICAL_ARENA_SIZE} from './Coordinates';
 
 export interface RenderOptions {
   reducedFlash?: boolean;
@@ -265,6 +272,29 @@ export function renderFrame(
     ctx.lineTo(LOGICAL_ARENA_SIZE, p);
   }
   ctx.stroke();
+
+  // Non-square chamber boundary guide for v1 Canvas 2D fallback
+  if (simulation.arenaShape && simulation.arenaShape !== 'square') {
+    ctx.save();
+    ctx.strokeStyle = '#A855F7';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    if (simulation.arenaShape === 'circle' || simulation.arenaShape === 'cone') {
+      const r = simulation.arenaShape === 'circle' ? CIRCLE_RADIUS_LOGICAL : CONE_RADIUS_LOGICAL;
+      ctx.arc(400, 400, r, 0, Math.PI * 2);
+    } else if (simulation.arenaShape === 'ellipsoid') {
+      ctx.ellipse(400, 400, ELLIPSOID_RX_LOGICAL, ELLIPSOID_RY_LOGICAL, 0, 0, Math.PI * 2);
+    } else {
+      const poly = getArenaLogicalPolygon(simulation.arenaShape);
+      poly.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+      ctx.closePath();
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // Target cell visual highlight during AI adaptation
   if (simulation.director.activeCallout) {

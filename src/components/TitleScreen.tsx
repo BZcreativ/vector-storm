@@ -1,6 +1,8 @@
-import type { WaveProfile } from '../engine/WaveSchema';
-import type { ScoreRecord } from '../utils/leaderboardStore';
-import { Leaderboard } from './Leaderboard';
+import {ARENA_SHAPES, type ArenaShapeId} from '../engine/ArenaShape';
+import type {WaveProfile} from '../engine/WaveSchema';
+import type {ScoreRecord} from '../utils/leaderboardStore';
+import type {PersonalBestRecord} from '../utils/personalBestStore';
+import {Leaderboard} from './Leaderboard';
 
 interface TitleScreenProps {
   kiosk: boolean;
@@ -8,6 +10,7 @@ interface TitleScreenProps {
   mouseFollow: boolean;
   reducedFlash: boolean;
   selectedProfileId: string;
+  selectedArenaShape?: ArenaShapeId;
   profiles: readonly WaveProfile[];
   topScores: readonly ScoreRecord[];
   onPlay: () => void;
@@ -15,7 +18,9 @@ interface TitleScreenProps {
   onToggleMute: () => void;
   onToggleReducedFlash: () => void;
   onSelectProfile: (id: string) => void;
+  onSelectArenaShape?: (shape: ArenaShapeId) => void;
   onOpenLeaderboardWindow?: () => void;
+  personalBest?: PersonalBestRecord;
 }
 
 export function TitleScreen({
@@ -24,6 +29,7 @@ export function TitleScreen({
   mouseFollow,
   reducedFlash,
   selectedProfileId,
+  selectedArenaShape = 'square',
   profiles,
   topScores,
   onPlay,
@@ -31,27 +37,37 @@ export function TitleScreen({
   onToggleMute,
   onToggleReducedFlash,
   onSelectProfile,
+  onSelectArenaShape,
   onOpenLeaderboardWindow,
+  personalBest,
 }: TitleScreenProps) {
   return (
     <section
       aria-label="Vector Storm Title"
-      className="mx-auto grid w-full max-w-5xl gap-6 lg:grid-cols-[1.2fr_0.9fr]"
+      className="mx-auto grid w-full max-w-5xl gap-6 text-[#E8E3D8] tabular-nums lg:grid-cols-[1.2fr_0.9fr]"
     >
-      <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#0A1226]/95 p-7 shadow-2xl">
+      <div className="flex flex-col justify-between border border-[#A99BCB]/40 bg-[#11151B]/95 p-7">
         <div>
-          <p className="font-mono text-xs font-semibold uppercase tracking-[0.28em] text-cyan-400">
-            60-Second Neon Survival Arcade
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.28em] text-[#A99BCB]">
+            V2 / THE SPATIAL INSTRUMENT
           </p>
-          <h1 className="mt-2 text-5xl font-black tracking-[0.18em] text-white sm:text-6xl">
+          <h1 className="mt-2 text-5xl font-black tracking-tight text-[#E8E3D8] sm:text-6xl">
             VECTOR STORM
           </h1>
-          <p className="mt-4 max-w-xl text-sm leading-relaxed text-slate-300">
+          <p className="mt-5 text-3xl font-black leading-tight text-[#E8E3D8] sm:text-4xl">
+            MOVE. DASH.<br />SURVIVE 60 SECONDS.
+          </p>
+          {personalBest && personalBest.totalRuns > 0 && (
+            <p className="mt-4 border-l-2 border-[#D4F36A] pl-3 font-mono text-sm font-bold text-[#D4F36A]">
+              TODAY / PERSONAL BEST {personalBest.bestScore.toLocaleString()} PTS · {Math.floor(personalBest.longestSurvivalMs / 1000)}s
+            </p>
+          )}
+          <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#E8E3D8]/80">
             Survive 60 seconds while an Adaptive AI Director profiles your movement habits and
             answers them live. Graze hazards for Clutch multipliers and dash cleanly through beams.
           </p>
 
-          <div className="mt-5 rounded-xl border border-cyan-500/30 bg-[#060B19] px-4 py-3 font-mono text-xs text-cyan-200">
+          <div className="mt-5 border-y border-[#A99BCB]/30 px-0 py-3 font-mono text-sm text-[#E8E3D8]">
             Move: <strong>WASD / Arrows</strong> · Phase Dash: <strong>Space / Click</strong> ·
             Restart: <strong>R</strong> · Mute: <strong>M</strong>
           </div>
@@ -62,7 +78,7 @@ export function TitleScreen({
             <button
               type="button"
               onClick={onPlay}
-              className="rounded-xl bg-cyan-400 px-8 py-3.5 text-base font-black uppercase tracking-[0.2em] text-slate-950 shadow-lg hover:bg-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-300"
+              className="bg-[#D4F36A] px-8 py-4 text-2xl font-black uppercase tracking-wider text-[#11151B] hover:bg-[#E8E3D8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D4F36A]"
             >
               PLAY (ENTER)
             </button>
@@ -71,7 +87,7 @@ export function TitleScreen({
               <button
                 type="button"
                 onClick={onOpenLeaderboardWindow}
-                className="rounded-xl border border-slate-700 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-200 hover:bg-slate-800"
+                className="border border-[#A99BCB]/40 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#E8E3D8] hover:bg-[#A99BCB]/10"
               >
                 2nd Monitor Leaderboard
               </button>
@@ -84,10 +100,10 @@ export function TitleScreen({
                 type="button"
                 onClick={onToggleMouseFollow}
                 aria-pressed={mouseFollow}
-                className={`rounded-lg border px-3 py-1.5 font-mono text-xs ${
+                className={`border px-3 py-1.5 font-mono text-xs ${
                   mouseFollow
-                    ? 'border-cyan-400 bg-cyan-500/15 text-cyan-300'
-                    : 'border-slate-700 bg-[#060B19] text-slate-300'
+                    ? 'border-[#D4F36A] bg-[#D4F36A]/10 text-[#D4F36A]'
+                    : 'border-[#A99BCB]/30 bg-[#11151B] text-[#E8E3D8]'
                 }`}
               >
                 Mouse Follow: {mouseFollow ? 'ON' : 'OFF'}
@@ -98,10 +114,10 @@ export function TitleScreen({
               type="button"
               onClick={onToggleReducedFlash}
               aria-pressed={reducedFlash}
-              className={`rounded-lg border px-3 py-1.5 font-mono text-xs ${
+              className={`border px-3 py-1.5 font-mono text-xs ${
                 reducedFlash
-                  ? 'border-amber-400 bg-amber-500/15 text-amber-300'
-                  : 'border-slate-700 bg-[#060B19] text-slate-300'
+                  ? 'border-[#E9B85C] bg-[#E9B85C]/10 text-[#E9B85C]'
+                  : 'border-[#A99BCB]/30 bg-[#11151B] text-[#E8E3D8]'
               }`}
             >
               Reduced Flash: {reducedFlash ? 'ON' : 'OFF'}
@@ -111,26 +127,44 @@ export function TitleScreen({
               type="button"
               onClick={onToggleMute}
               aria-pressed={muted}
-              className={`rounded-lg border px-3 py-1.5 font-mono text-xs ${
+              className={`border px-3 py-1.5 font-mono text-xs ${
                 muted
-                  ? 'border-pink-400 bg-pink-500/15 text-pink-300'
-                  : 'border-slate-700 bg-[#060B19] text-slate-300'
+                  ? 'border-[#A99BCB] bg-[#A99BCB]/10 text-[#A99BCB]'
+                  : 'border-[#A99BCB]/30 bg-[#11151B] text-[#E8E3D8]'
               }`}
             >
               Audio: {muted ? 'MUTED' : 'ON'}
             </button>
 
             {!kiosk && (
-              <label className="flex items-center gap-2 rounded-lg border border-slate-700 bg-[#060B19] px-3 py-1.5 font-mono text-xs text-slate-300">
+              <label className="flex items-center gap-2 border border-[#A99BCB]/30 bg-[#11151B] px-3 py-1.5 font-mono text-xs text-[#E8E3D8]">
                 <span>Wave:</span>
                 <select
                   value={selectedProfileId}
                   onChange={e => onSelectProfile(e.target.value)}
-                  className="bg-transparent text-cyan-300 focus:outline-none"
+                  className="bg-transparent text-[#E8E3D8] focus-visible:outline focus-visible:outline-[#D4F36A]"
                 >
                   {profiles.map(p => (
-                    <option key={p.id} value={p.id} className="bg-[#060B19] text-slate-100">
+                    <option key={p.id} value={p.id} className="bg-[#11151B] text-[#E8E3D8]">
                       {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            {!kiosk && onSelectArenaShape && (
+              <label className="flex items-center gap-2 border border-[#A99BCB]/30 bg-[#11151B] px-3 py-1.5 font-mono text-xs text-[#E8E3D8]">
+                <span>Chamber:</span>
+                <select
+                  aria-label="Chamber"
+                  value={selectedArenaShape}
+                  onChange={e => onSelectArenaShape(e.target.value as ArenaShapeId)}
+                  className="bg-transparent text-[#E8E3D8] focus-visible:outline focus-visible:outline-[#D4F36A]"
+                >
+                  {ARENA_SHAPES.map(shape => (
+                    <option key={shape.id} value={shape.id} className="bg-[#11151B] text-[#E8E3D8]">
+                      {shape.code} · {shape.name}
                     </option>
                   ))}
                 </select>
@@ -138,8 +172,8 @@ export function TitleScreen({
             )}
           </div>
 
-          <p className="text-[11px] font-mono text-slate-500">
-            Built for the Sky&apos;s The Limit Hackathon 2026 · 100% Client-Side Offline Arcade
+          <p className="text-[11px] font-mono text-[#E8E3D8]/60">
+            PRECISION UNDER PRESSURE / 100% OFFLINE
           </p>
         </div>
       </div>

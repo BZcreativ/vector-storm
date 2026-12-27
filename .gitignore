@@ -20,4 +20,7 @@ src/data/*.local.json
 .idea/usage.statistics.xml
 .idea/shelf/
 .idea/tasks.xml
+.idea/*.iml
+.idea/modules.xml
 .superpowers/
+.mcp.json

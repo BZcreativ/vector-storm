@@ -1,25 +1,30 @@
-# VECTOR STORM
+# VECTOR STORM V2 — THE SPATIAL INSTRUMENT
 
 **Built for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026 — Category 3 (Event Mini Game)**
 
-VECTOR STORM is a 60-second neon-vector survival arcade game designed for Cloud9 event booths and instant browser play. Players dodge telegraphed geometric hazards, earn Clutch multipliers through near-miss Grazes and i-frame Phase-Throughs, and face an **Adaptive Rule-Based AI Director** that profiles their movement live on a 5×5 threat heatmap and generates an end-of-run **Scout Report**.
+VECTOR STORM V2 is a 60-second **procedural 3D survival arcade experience** designed for Cloud9 event booths and instant browser play. Players inhabit **THE SPATIAL INSTRUMENT** — an original kinetic sculpture of counter-rotating Porcelain and Brushed-Metal gimbal rings, a central Gyroscopic Storm Core, perimeter monolith piers, and tensioned Mineral-Violet energy filaments — while facing an **Adaptive Rule-Based AI Director** that reacts live to movement habits and generates a motivating post-run **Scout Report**.
 
 ## Features
 
-- **3-Second Onboarding:** Zero tutorial walls — move with `WASD` / Arrow keys (or toggleable Mouse Follow) and press `Space` / `Shift` / Left Click to Phase Dash through beams.
-- **60-Second Match Arc:**
-  - `0:00–0:15` Warmup (single Sweep Beams & Pulse Rings; AI Director observes silently)
-  - `0:15–0:40` Patterns (wave-profile cadence + active AI Director counters)
-  - `0:40–0:60` Overdrive (peak tempo + Crossfire Vector bursts)
-- **Adaptive Rule-Based AI Director (`10 Hz`):** Tracks a 5×5 exponential-decay occupancy heatmap (`3.0 s` half-life) and counters `CORNER CAMPER`, `CENTER HUGGER`, `EDGE SKIRTER`, and `DASH SPAMMER` habits with hysteresis, `4.0 s` cooldowns, and threat-budget modulation.
-- **Post-Run Scout Report:** Reports score, daily rank, grazes, peak Clutch Multiplier, phase-throughs, closest call (`u`), average dodge lead time (`ms`), arena coverage (`%`), and AI Scout Read (`UNPREDICTABLE GHOST` fallback when balanced).
-- **Booth-Ready Operation (`?kiosk=1` & `?perf=1`):**
+- **Playable 3D Spectacle + Exact `y = 0` Fairness:**
+  - Powered by procedural **Three.js** geometry, six-colour **translucent mineral glass** perimeter rails (`#FF3B30`, `#A855F7`, `#20D6C7`, `#315BFF`) & locked outer Ring 2 segments (`#20E878`, `#FF8A24`) with reactive graze/Overdrive crystal bevel pulses, custom GLSL Fresnel & `fwidth`-antialiased SDF shaders, procedural `PMREMGenerator` studio lighting, and zero external models/HDRIs/textures.
+  - **Six Playable Geometric Chambers (`?arena=square|circle|hexagon|triangle|ellipsoid|cone`):** Selectable live on the Title Screen (`01 Square Loom`, `02 Orbital Ring`, `03 Hex Prism`, `04 Delta Apex`, `05 Ellipsoid Vault`, `06 Vortex Cone`) with shared pure boundary & fairness solver math (`src/engine/ArenaShape.ts`) across both 3D and 2D renderers.
+  - Preserves 100% of v1's deterministic 60 Hz simulation (`src/engine/*`), `16×16` escape-path fairness solver, and grounded `y = 0` collision footprints (`?renderer=2d` or automatic WebGL fallback restores the v1 Canvas 2D renderer, tagged `v1.0.0`).
+  - Supports **FULL** (`PCFShadowMap`, instanced vernier tick ladders, translucent Fresnel membrane sails, 12-slot ink dash streaks) and **PERF** (`?quality=perf` or live HUD toggle — shadowless, simplified shaders/meshes while keeping every collision footprint unchanged).
+  - Measured at `1920×1080` (`Intel(R) UHD Graphics D3D11 ANGLE`): **`177.4 FPS`** (`5.64 ms` avg) in `FULL` mode and **`240.0 FPS`** (`3.28 ms` avg) in `PERF` mode with zero console/WebGL errors.
+- **Booth Visitor Funnel (`10m → 3m → 3s → 10s → 60s`):**
+  - **10 m Attraction & 3 s Curb Onboarding:** Counter-rotating gimbals & gyro core pulse continuously while an illuminated 3-segment Porcelain curb engraving (`01 // MOVE · 02 // PHASE DASH · 03 // SURVIVE 60 SECONDS`) fades out automatically on the player's first input.
+  - **Non-Blocking `1.1 s` Run-Start & `<200 ms` `R` Instant Restart:** Title Play runs a choreographed gimbal snap and `y = 0` spawn ripple; pressing `R` skips all tweens in 1 frame.
+  - **60-Second Match Arc:** `0:00–0:15` Warmup, `0:15–0:40` Patterns, `0:40–0:60` Overdrive + `50s–60s` gimbal alignment & plumb-weight convergence climax, followed by distinct `STORM CLEARED` (concentric gimbal solve) and `SHIELDS DOWN` (brief visual `0.25x` slow-mo & unbalanced ring wobble) outros.
+- **Living Adaptive AI Director (`10 Hz`):** Tracks a 5×5 exponential-decay occupancy heatmap (`3.0 s` half-life) and counters `CORNER CAMPER`, `CENTER HUGGER`, `EDGE SKIRTER`, and `DASH SPAMMER` both on the `y = 0` deck and through elevated (`y > 1.5`) Mineral Violet environmental reactions.
+- **Personal Bests & Deterministic Coaching Loop:** Tracks daily booth PBs (`vectorstorm.pb.v1`), awards achievement tags (`NEW PERSONAL BEST`, `STORM SOLVED`, `GHOST STEP`, `BEAM PHASER`, `CLUTCH 3x+`, `UNPREDICTABLE`), and surfaces one prioritized actionable coaching line via `Coaching.ts` on the **Results Scout Report**.
+- **Booth-Ready Operation (`?kiosk=1`, `?perf=1`, `?quality=perf`, `?renderer=2d`):**
   - `100%` client-side offline static bundle (no CDNs, no remote APIs, no external audio/sprite files).
-  - Single `resetRun()` rebuilds run state in `<200 ms` with fixed pools (`64` hazards, `256` particles, `32` callouts, `12` audio voices).
+  - Pre-allocated pools (`64` hazards, `256` particles, `32` callouts, `12` audio voices, `12` ink streaks) and upfront `renderer.compile()` for hitch-free restarts.
   - Idle timeouts (`10 s` abandoned run / paused, `20 s` results, `30 s` title attract mode), `prefers-reduced-motion` reduced-flash support, and a compact 3-letter initials profanity filter.
-  - **`16:9` Desktop Booth Fit + Soak-Test HUD (`?perf=1`):** Locks the desktop booth viewport (`lg:h-screen lg:overflow-hidden`) with the square Arena and AI Brain HUD side-by-side without vertical scrolling. Appending `?perf=1` renders a lightweight FPS, p99 frame-time, and Chrome JS heap overlay for endurance testing.
-  - **Second-Monitor Live Leaderboard (`#/leaderboard`):** Opens in a second same-origin browser window synced offline via `BroadcastChannel('vectorstorm-booth')` (`10 Hz` live telemetry) and `localStorage` (`vectorstorm.scores.v1`), with `Ctrl+Shift+L` (clear today) and `Ctrl+Shift+E` (CSV export).
-- **Original IP & Assets:** 100% procedural Canvas 2D vector geometry and procedural Web Audio API synthesis (`110–132 BPM` lookahead pulse). Contains zero Riot Games content and zero Cloud9/JetBrains/GRID trademarks.
+  - **Soak-Test HUD (`?perf=1`):** Displays live FPS, p99 frame-time, Chrome JS heap, and WebGL draw/triangle counters cleanly side-by-side without overlapping gameplay.
+  - **Second-Monitor Live Leaderboard (`#/leaderboard`):** Opens in a second same-origin browser window synced offline via `BroadcastChannel('vectorstorm-booth')` (`10 Hz` live telemetry) and `localStorage` (`vectorstorm.scores.v1`), with `Ctrl+Shift+L` (clear today's scores & PB) and `Ctrl+Shift+E` (CSV export).
+- **Original IP & Assets:** Locked palette (`#11151B`, `#E8E3D8`, `#D4F36A`, `#FF654E`, `#A99BCB`, `#E9B85C`) + 6-colour translucent frame glass, procedural WebGL geometry, and a **100% offline 17-stem studio soundscape + AI Director voice pack** (`public/audio/*.mp3`: 8 kinetic SFX, `overdrive-rise`, `ambient-bed` swept `280→1350 Hz`, and 7 non-overlapping AI Director & match-state voice callouts with `110–132 BPM` procedural Web Audio fallback). Zero Riot Games content and zero Cloud9/JetBrains/GRID trademarks.
 
 ## Controls
 
@@ -66,6 +71,7 @@ python tools/extract_wave_profiles.py --data-dir ../stl-hackathon-2026-grid-star
 ## JetBrains Tooling
 
 - **WebStorm:** Primary TypeScript/Vite IDE; `.idea/runConfigurations/` (`Dev Server`, `Vitest Suite`, `Balance Sim 500x`), `.idea/inspectionProfiles/`, and `.idea/codeStyles/` are included.
+- **Rider:** Cross-IDE `.idea/runConfigurations/` verification (`Balance Sim 500x`), replay UI/store implementation, and semantic VCS changelist management (`create_changelist` / `move_changes_to_changelist`).
 - **Junie:** Project guidelines stored in `.junie/guidelines.md`.
 
 ## License

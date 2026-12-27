@@ -1,13 +1,8 @@
-import { distanceToSegment } from './Collision';
-import {
-  spawnCrossfireBeam,
-  spawnPulseRing,
-  spawnSweepBeam,
-  type CrossfireVariant,
-  type Hazard,
-} from './Hazards';
-import type { Simulation } from './Simulation';
-import type { Vector2 } from './Vector';
+import {type ArenaShapeId, isPointInsideArena} from './ArenaShape';
+import {distanceToSegment} from './Collision';
+import {type CrossfireVariant, type Hazard, spawnCrossfireBeam, spawnPulseRing, spawnSweepBeam,} from './Hazards';
+import type {Simulation} from './Simulation';
+import type {Vector2} from './Vector';
 
 export interface GridCell {
   x: number;
@@ -43,6 +38,29 @@ const MAX_SEARCH_STEPS = 128;
 const REUSABLE_GRID_CELLS = new Uint8Array(MAX_SEARCH_STEPS * GRID_SIDE * GRID_SIDE);
 const REUSABLE_VISITED = new Uint8Array(MAX_SEARCH_STEPS * GRID_SIDE * GRID_SIDE * 2);
 const REUSABLE_QUEUE = new Int32Array(MAX_SEARCH_STEPS * GRID_SIDE * GRID_SIDE * 2);
+const SHAPE_MASK_CACHE = new Map<ArenaShapeId, { mask: Uint8Array; playableCount: number }>();
+
+function getShapeCellMask(shape: ArenaShapeId): { mask: Uint8Array; playableCount: number } {
+  const cached = SHAPE_MASK_CACHE.get(shape);
+  if (cached) {
+    return cached;
+  }
+  const mask = new Uint8Array(GRID_SIDE * GRID_SIDE);
+  let playableCount = 0;
+  for (let y = 0; y < GRID_SIDE; y += 1) {
+    for (let x = 0; x < GRID_SIDE; x += 1) {
+      const cx = (x + 0.5) * CELL_PITCH;
+      const cy = (y + 0.5) * CELL_PITCH;
+      const inside = isPointInsideArena(shape, cx, cy, PLAYER_RADIUS) ? 1 : 0;
+      mask[y * GRID_SIDE + x] = inside;
+      playableCount += inside;
+    }
+  }
+  const entry = { mask, playableCount: Math.max(1, playableCount) };
+  SHAPE_MASK_CACHE.set(shape, entry);
+  return entry;
+}
+
 const WALK_OFFSETS: ReadonlyArray<readonly [number, number, number]> = (() => {
   const list: Array<readonly [number, number, number]> = [];
   const normalSpeed = 340;
@@ -376,6 +394,19 @@ export function buildSafeGrid(
   const needed = (steps + 1) * GRID_SIDE * GRID_SIDE;
   const cells = targetBuffer && needed <= targetBuffer.length ? targetBuffer : new Uint8Array(needed);
   cells.fill(1, 0, needed);
+  const shape = simulation.arenaShape ?? 'square';
+  if (shape !== 'square') {
+    const { mask } = getShapeCellMask(shape);
+    const stride = GRID_SIDE * GRID_SIDE;
+    for (let step = 0; step <= steps; step += 1) {
+      const base = step * stride;
+      for (let i = 0; i < stride; i += 1) {
+        if (mask[i] === 0) {
+          cells[base + i] = 0;
+        }
+      }
+    }
+  }
 
   for (const hazard of candidate.hazards) {
     if (hazard.kind === 'SWEEP_BEAM') {
@@ -573,13 +604,18 @@ export function findSafePath(
 
 export function isCandidateFair(candidate: HazardBeat, simulation: Simulation): boolean {
   const safeGrid = buildSafeGrid(candidate, simulation, REUSABLE_GRID_CELLS);
+  const shape = simulation.arenaShape ?? 'square';
+  const requiredSafeCells =
+    shape === 'square'
+      ? SAFE_CELL_COUNT
+      : Math.max(16, Math.ceil(getShapeCellMask(shape).playableCount * 0.15));
   for (let step = 0; step <= safeGrid.steps; step += 1) {
     let safeCount = 0;
     const start = step * GRID_SIDE * GRID_SIDE;
     for (let cell = 0; cell < GRID_SIDE * GRID_SIDE; cell += 1) {
       safeCount += safeGrid.cells[start + cell];
     }
-    if (safeCount < SAFE_CELL_COUNT) {
+    if (safeCount < requiredSafeCells) {
       return false;
     }
   }

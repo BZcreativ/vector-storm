@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import * as audioModule from '../src/render/AudioSynth';
 
 class FakeAudioNode {
@@ -30,9 +30,16 @@ class FakeGain extends FakeAudioNode {
 
 class FakeBufferSource extends FakeAudioNode {
   buffer: unknown = null;
+  playbackRate = { value: 1 };
+  loop = false;
   onended: (() => void) | null = null;
-  start(): void {}
+  started = false;
+  stopped = false;
+  start(): void {
+    this.started = true;
+  }
   stop(): void {
+    this.stopped = true;
     this.onended?.();
   }
 }
@@ -49,6 +56,8 @@ class FakeAudioContext {
   destination = new FakeAudioNode();
   oscillators: FakeOscillator[] = [];
   gains: FakeGain[] = [];
+  bufferSources: FakeBufferSource[] = [];
+  biquadFilters: FakeBiquadFilter[] = [];
   resume = vi.fn(async () => {
     this.state = 'running';
   });
@@ -67,13 +76,20 @@ class FakeAudioContext {
     return g;
   }
   createBufferSource(): FakeBufferSource {
-    return new FakeBufferSource();
+    const src = new FakeBufferSource();
+    this.bufferSources.push(src);
+    return src;
   }
   createBiquadFilter(): FakeBiquadFilter {
-    return new FakeBiquadFilter();
+    const f = new FakeBiquadFilter();
+    this.biquadFilters.push(f);
+    return f;
   }
   createBuffer(_ch: number, len: number): { getChannelData: () => Float32Array } {
     return { getChannelData: () => new Float32Array(len) };
+  }
+  async decodeAudioData(audioData: ArrayBuffer): Promise<unknown> {
+    return { decodedBytes: audioData.byteLength };
   }
 }
 
@@ -162,5 +178,94 @@ describe('Web Audio AudioSynth', () => {
     expect(ctx.suspend).toHaveBeenCalledTimes(1);
     synth.setPaused(false);
     expect(ctx.resume).toHaveBeenCalled();
+  });
+
+  it('lazily decodes local offline SFX stems, scales graze pitch, throttles voice lines, and caps sample voices at 12', async () => {
+    expect(Object.values(audioModule.SFX_FILES)).toHaveLength(17);
+    for (const file of Object.values(audioModule.SFX_FILES)) {
+      expect(file).toMatch(/\.mp3$/);
+      expect(file).not.toMatch(/^https?:\/\//i);
+    }
+
+    const ctx = new FakeAudioContext();
+    const storage = new MemoryStorage();
+    const loadSample = vi.fn(async (url: string) => new TextEncoder().encode(url).buffer);
+    const synth = audioModule.createAudioSynth({
+      createContext: () => ctx,
+      storage,
+      loadSample,
+      audioBasePath: './audio/',
+    });
+
+    // Zero fetches before user-gesture unlock()
+    expect(loadSample).not.toHaveBeenCalled();
+    expect(synth.loadedSampleCount()).toBe(0);
+
+    synth.unlock();
+    await vi.waitFor(() => {
+      expect(synth.loadedSampleCount()).toBe(17);
+    });
+    expect(loadSample).toHaveBeenCalledTimes(17);
+
+    // Play sample cues cleanly through BufferSource (+ dedicated AI voice callout lines)
+    synth.playIntroThump();
+    synth.playDash();
+    synth.playGraze(3.0);
+    synth.playPhaseThrough();
+    synth.playDirectorCue('CENTER_HUGGER'); // +1 directorCue sting +1 voiceCenter
+    synth.playDirectorCue('DASH_SPAMMER'); // +1 directorCue sting (voice throttled within 4.5s)
+    ctx.currentTime += 5.0;
+    synth.playOverdriveCue(); // +1 overdriveRise +1 voiceOverdrive
+    synth.playHit();
+    synth.playShieldsDown(); // +1 shieldsDown +1 voiceShieldsDown (interrupts voiceOverdrive cleanly)
+    synth.playVictoryChord(); // +1 victoryChord +1 voiceCleared
+    expect(ctx.bufferSources).toHaveLength(14);
+    expect(ctx.oscillators).toHaveLength(0);
+    expect(ctx.bufferSources[2]?.playbackRate.value).toBeGreaterThan(1);
+    expect(ctx.bufferSources[4]?.playbackRate.value).toBeLessThan(1);
+    expect(ctx.bufferSources[6]?.playbackRate.value).toBeGreaterThan(1.15);
+
+    // Looping ambient bed sweeps lowpass filter cleanly and stops when !isPlaying
+    synth.updateAmbient(0, true);
+    expect(ctx.bufferSources).toHaveLength(15);
+    const ambientSrc = ctx.bufferSources[14];
+    const ambientFilter = ctx.biquadFilters[0];
+    expect(ambientSrc?.loop).toBe(true);
+    expect(ambientFilter?.frequency.setValueAtTime).toHaveBeenLastCalledWith(280, ctx.currentTime);
+    synth.updateAmbient(60_000, true);
+    expect(ambientFilter?.frequency.setValueAtTime).toHaveBeenLastCalledWith(1350, ctx.currentTime);
+    synth.updateAmbient(60_000, false);
+    expect(ambientSrc?.stopped).toBe(true);
+    expect(ambientSrc?.disconnected).toBe(true);
+
+    // Voice cap (12) still enforced when spamming sample cues
+    for (let i = 0; i < 10; i += 1) {
+      synth.playDash();
+    }
+    expect(synth.activeVoiceCount()).toBeLessThanOrEqual(12);
+    expect(ctx.bufferSources.slice(0, 8).every(s => s.stopped && s.disconnected)).toBe(true);
+
+    synth.dispose();
+    expect(synth.loadedSampleCount()).toBe(0);
+  });
+
+  it('falls back silently to procedural synth when sample loading fails offline', async () => {
+    const ctx = new FakeAudioContext();
+    const loadSample = vi.fn(async () => {
+      throw new Error('offline fail');
+    });
+    const synth = audioModule.createAudioSynth({
+      createContext: () => ctx,
+      storage: new MemoryStorage(),
+      loadSample,
+    });
+
+    synth.unlock();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(synth.loadedSampleCount()).toBe(0);
+
+    synth.playPhaseThrough();
+    synth.playOverdriveCue();
+    expect(ctx.oscillators.length).toBeGreaterThanOrEqual(4);
   });
 });

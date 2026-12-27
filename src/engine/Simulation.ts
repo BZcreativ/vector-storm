@@ -1,19 +1,20 @@
 import authoredProfilesJson from '../data/waveProfiles.json';
-import { loadAvailableWaveProfiles } from '../data/waveProfileLoader';
+import {loadAvailableWaveProfiles} from '../data/waveProfileLoader';
 import {
-  createDirectorState,
-  recordDirectorDashTick,
-  resetDirectorState,
-  updateDirector,
-  type AdaptiveDirectorState,
+    type AdaptiveDirectorState,
+    createDirectorState,
+    recordDirectorDashTick,
+    resetDirectorState,
+    updateDirector,
 } from './AdaptiveDirector';
-import { distanceToRing, distanceToSegment, ringGraze, ringHit, segmentGraze, segmentHit } from './Collision';
-import { advanceHazard, createHazard, type Hazard } from './Hazards';
-import { ObjectPool } from './ObjectPool';
-import { createRandom } from './Random';
-import type { Vector2 } from './Vector';
-import { validateWaveProfiles, type WavePhase, type WaveProfile } from './WaveSchema';
-import { buildProfileBeat, spawnFairBeat, type HazardBeat } from './WaveSpawner';
+import {type ArenaShapeId, clampPointToArena} from './ArenaShape';
+import {distanceToRing, distanceToSegment, ringGraze, ringHit, segmentGraze, segmentHit} from './Collision';
+import {advanceHazard, createHazard, type Hazard} from './Hazards';
+import {ObjectPool} from './ObjectPool';
+import {createRandom} from './Random';
+import type {Vector2} from './Vector';
+import {validateWaveProfiles, type WavePhase, type WaveProfile} from './WaveSchema';
+import {buildProfileBeat, type HazardBeat, spawnFairBeat} from './WaveSpawner';
 
 export type GameState = 'ATTRACT' | 'TITLE' | 'PLAYING' | 'PAUSED' | 'OUTRO' | 'RESULTS';
 export type RunPhase = 'WARMUP' | 'PATTERNS' | 'OVERDRIVE';
@@ -75,6 +76,7 @@ export interface TickCues {
 export interface ResetRunOptions {
   spawnWaves?: boolean;
   profileId?: string;
+  arenaShape?: ArenaShapeId;
   enableShouldClassifiers?: boolean;
 }
 
@@ -87,6 +89,7 @@ export interface DelayedBeatEntry {
 export interface Simulation {
   state: GameState;
   phase: RunPhase;
+  arenaShape: ArenaShapeId;
   runTicks: number;
   readonly runTimeMs: number;
   outroTicks: number;
@@ -129,8 +132,6 @@ const AVAILABLE_PROFILES = loadAvailableWaveProfiles(VALIDATED_PROFILES);
 
 const TICK_SECONDS = 1 / 60;
 const TICK_MS = 1000 / 60;
-const ARENA_MIN = 8;
-const ARENA_MAX = 792;
 const MOVE_SPEED = 340;
 const DASH_DISTANCE = 150;
 const DASH_DURATION_MS = 180;
@@ -472,8 +473,14 @@ function movePlayer(simulation: Simulation, input: InputFrame, dtSeconds: number
     player.position.y += moveY * MOVE_SPEED * dtSeconds;
   }
 
-  player.position.x = Math.max(ARENA_MIN, Math.min(ARENA_MAX, player.position.x));
-  player.position.y = Math.max(ARENA_MIN, Math.min(ARENA_MAX, player.position.y));
+  const clamped = clampPointToArena(
+    simulation.arenaShape,
+    player.position.x,
+    player.position.y,
+    HURTBOX_RADIUS,
+  );
+  player.position.x = clamped.x;
+  player.position.y = clamped.y;
   return dashStarted;
 }
 
@@ -557,6 +564,7 @@ export function createSimulation(): Simulation {
   const simulation: Simulation = {
     state: 'TITLE',
     phase: 'WARMUP',
+    arenaShape: 'square',
     runTicks: 0,
     get runTimeMs() {
       return (this.runTicks * 1000) / 60;
@@ -621,6 +629,7 @@ export function createSimulation(): Simulation {
 export function resetRun(simulation: Simulation, seed: number, options?: ResetRunOptions): void {
   simulation.state = 'PLAYING';
   simulation.phase = 'WARMUP';
+  simulation.arenaShape = options?.arenaShape ?? simulation.arenaShape ?? 'square';
   simulation.runTicks = 0;
   simulation.outroTicks = 0;
   simulation.score = 0;

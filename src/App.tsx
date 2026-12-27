@@ -1,11 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AiBrainHud, type HudSnapshot } from './components/AiBrainHud';
-import { ArenaCanvas, buildHudSnapshot } from './components/ArenaCanvas';
-import { Leaderboard } from './components/Leaderboard';
-import { PerfOverlay } from './components/PerfOverlay';
-import { ResultsScreen } from './components/ResultsScreen';
-import { TitleScreen } from './components/TitleScreen';
-import { buildScoutReport, type ScoutReport } from './engine/ScoutReport';
+import {type RefObject, useCallback, useEffect, useRef, useState} from 'react';
+import {Arena3DCanvas} from './v2/components/Arena3DCanvas';
+import {PrecisionHud} from './v2/components/PrecisionHud';
+import type {SceneRenderStats} from './v2/runtime/StormLoomScene';
+import {parseQualityMode, parseRendererMode, type QualityMode, type RendererMode} from './v2/runtime/v2Flags';
+import {AiBrainHud, type HudSnapshot} from './components/AiBrainHud';
+import {ArenaCanvas, buildHudSnapshot} from './components/ArenaCanvas';
+import {Leaderboard} from './components/Leaderboard';
+import {PerfOverlay} from './components/PerfOverlay';
+import {ResultsScreen} from './components/ResultsScreen';
+import {TitleScreen} from './components/TitleScreen';
+import {type ArenaShapeId, parseArenaShape} from './engine/ArenaShape';
+import {buildCoachingLine, computeRunBadges, type RunBadge} from './engine/Coaching';
+import {buildScoutReport, type ScoutReport} from './engine/ScoutReport';
+import {
+  clearPersonalBest,
+  loadPersonalBest,
+  type PersonalBestRecord,
+  recordPersonalBest,
+} from './utils/personalBestStore';
 import {
   advanceSessionTimers,
   createSessionState,
@@ -22,10 +34,10 @@ import {
   startAttractDemo,
   startSessionRun,
 } from './engine/SessionController';
-import { createSimulation, getAvailableWaveProfiles, type Simulation } from './engine/Simulation';
-import { createAudioSynth, type AudioSynth } from './render/AudioSynth';
-import { createPerfMonitor, type PerfMonitor } from './utils/perfMonitor';
-import { createBoothChannel, getBoothRoute, type BoothChannelAdapter, type BoothRoute } from './utils/boothChannel';
+import {createSimulation, getAvailableWaveProfiles, type Simulation} from './engine/Simulation';
+import {type AudioSynth, createAudioSynth} from './render/AudioSynth';
+import {createPerfMonitor, type PerfMonitor} from './utils/perfMonitor';
+import {type BoothChannelAdapter, type BoothRoute, createBoothChannel, getBoothRoute} from './utils/boothChannel';
 import {
   clearTodayScores,
   exportScoresToCsv,
@@ -66,12 +78,19 @@ export default function App() {
   const [perfMonitor] = useState<PerfMonitor | null>(() =>
     typeof window !== 'undefined' && parsePerfFlag(window.location.search) ? createPerfMonitor() : null,
   );
+  const [rendererMode, setRendererMode] = useState<RendererMode>(() =>
+    typeof window !== 'undefined' ? parseRendererMode(window.location.search) : '3d',
+  );
+  const [qualityMode, setQualityMode] = useState<QualityMode>(() =>
+    typeof window !== 'undefined' ? parseQualityMode(window.location.search) : 'full',
+  );
+  const [renderStats, setRenderStats] = useState<SceneRenderStats>({ drawCalls: 0, triangles: 0 });
 
   const simRef = useRef<Simulation | null>(null);
   if (!simRef.current) {
     simRef.current = createSimulation();
   }
-  const simulationRef = simRef as React.MutableRefObject<Simulation>;
+  const simulationRef = simRef as RefObject<Simulation>;
   const sessionRef = useRef(createSessionState(kiosk));
   const seedCounterRef = useRef(1001);
   const audioRef = useRef<AudioSynth | null>(null);
@@ -89,8 +108,14 @@ export default function App() {
   const [reducedFlash, setReducedFlash] = useState(getInitialReducedFlash);
   const [muted, setMuted] = useState(() => audioRef.current?.isMuted() ?? false);
   const [selectedProfileId, setSelectedProfileId] = useState(PROFILES[0]?.id ?? 'opening-tempo');
+  const [selectedArenaShape, setSelectedArenaShape] = useState<ArenaShapeId>(() => parseArenaShape(window.location.search));
   const [dailyScores, setDailyScores] = useState<ScoreRecord[]>(() => getDailyScores(new Date()));
+  const [personalBest, setPersonalBest] = useState<PersonalBestRecord>(() => loadPersonalBest(new Date()));
   const [scoutReport, setScoutReport] = useState<ScoutReport | null>(null);
+  const [coachingLine, setCoachingLine] = useState<string | undefined>(undefined);
+  const [runBadges, setRunBadges] = useState<RunBadge[] | undefined>(undefined);
+  const [runNonce, setRunNonce] = useState(0);
+  const [instantRestart, setInstantRestart] = useState(false);
   const [initialsOpen, setInitialsOpen] = useState(false);
   const [resultRank, setResultRank] = useState(1);
   const [qualifiesTopTen, setQualifiesTopTen] = useState(false);
@@ -98,6 +123,7 @@ export default function App() {
   const [highScoreBanner, setHighScoreBanner] = useState<ScoreRecord | null>(null);
   const scoreSavedForRunRef = useRef(false);
   const wasAttractRunRef = useRef(false);
+  const lastPhaseRef = useRef<Simulation['phase']>('WARMUP');
 
   const refreshScores = useCallback(() => {
     setDailyScores(getDailyScores(new Date()));
@@ -143,6 +169,8 @@ export default function App() {
         event.preventDefault();
         if (window.confirm("Clear today's leaderboard scores?")) {
           clearTodayScores(new Date());
+          clearPersonalBest();
+          setPersonalBest(loadPersonalBest(new Date()));
           refreshScores();
         }
       } else if (key === 'E') {
@@ -197,24 +225,33 @@ export default function App() {
     [refreshScores, scoutReport],
   );
 
-  const launchRun = useCallback(() => {
+  const launchRun = useCallback((instant = false) => {
     audioRef.current?.unlock();
+    if (!instant) {
+      audioRef.current?.playIntroThump();
+    }
     requestKioskFullscreenIfNeeded(sessionRef.current, () => {
       document.documentElement.requestFullscreen?.().catch(() => {});
     });
     seedCounterRef.current += 1;
     scoreSavedForRunRef.current = false;
     wasAttractRunRef.current = false;
+    lastPhaseRef.current = 'WARMUP';
     setScoutReport(null);
+    setCoachingLine(undefined);
+    setRunBadges(undefined);
     setInitialsOpen(false);
+    setInstantRestart(instant);
+    setRunNonce(n => n + 1);
     startSessionRun(sessionRef.current, simulationRef.current, seedCounterRef.current, {
       spawnWaves: true,
       profileId: selectedProfileId,
+      arenaShape: selectedArenaShape,
       enableShouldClassifiers: true,
     });
     setGameState('PLAYING');
     setHud(buildHudSnapshot(simulationRef.current));
-  }, [selectedProfileId, simulationRef]);
+  }, [selectedArenaShape, selectedProfileId, simulationRef]);
 
   const handleStateChange = useCallback(
     (nextState: Simulation['state']) => {
@@ -230,11 +267,22 @@ export default function App() {
       }
 
       setGameState(nextState);
+      if (nextState !== 'PLAYING') {
+        audioRef.current?.updateAmbient(0, false);
+      }
       if (nextState === 'RESULTS') {
         const report = buildScoutReport(simulationRef.current);
         const now = new Date();
+        const dailyTop = getDailyScores(now, undefined, 1)[0]?.score ?? null;
+        const pbOutcome = recordPersonalBest(report, now);
+        const isNewPb =
+          pbOutcome.previous.totalRuns > 0 &&
+          (pbOutcome.isNewBestScore || pbOutcome.isNewLongestSurvival);
         const qualifies = qualifiesForDailyTopTen(report.score, now);
         const rank = getDailyRank(report.score, now);
+        setPersonalBest(pbOutcome.current);
+        setCoachingLine(buildCoachingLine(report, pbOutcome.previous, dailyTop));
+        setRunBadges(computeRunBadges(report, isNewPb));
         setScoutReport(report);
         setResultRank(rank);
         setQualifiesTopTen(qualifies);
@@ -265,7 +313,7 @@ export default function App() {
         () => {
           seedCounterRef.current += 1;
           wasAttractRunRef.current = true;
-          startAttractDemo(sessionRef.current, sim, seedCounterRef.current, selectedProfileId);
+          startAttractDemo(sessionRef.current, sim, seedCounterRef.current, selectedProfileId, selectedArenaShape);
           setGameState('ATTRACT');
           setHud(buildHudSnapshot(sim));
         },
@@ -276,7 +324,7 @@ export default function App() {
       }
     }, 250);
     return () => window.clearInterval(interval);
-  }, [route, persistCurrentRun, selectedProfileId, simulationRef]);
+  }, [route, persistCurrentRun, selectedArenaShape, selectedProfileId, simulationRef]);
 
   useEffect(() => {
     if (route !== 'game') {
@@ -300,9 +348,14 @@ export default function App() {
         setGameState('TITLE');
         return;
       }
-      if (action === 'START_RUN' || action === 'RESTART_RUN') {
+      if (action === 'START_RUN') {
         event.preventDefault();
-        launchRun();
+        launchRun(false);
+        return;
+      }
+      if (action === 'RESTART_RUN') {
+        event.preventDefault();
+        launchRun(true);
         return;
       }
       if (action === 'TOGGLE_MUTE') {
@@ -344,6 +397,205 @@ export default function App() {
     );
   }
 
+  const handleAudioCues = useCallback((sim: Simulation) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.schedulePulse(sim.runTimeMs, sim.state === 'PLAYING');
+    audio.updateAmbient(sim.runTimeMs, sim.state === 'PLAYING');
+    if (sim.cues.graze) audio.playGraze(sim.cues.grazeMultiplier);
+    if (sim.cues.phase) audio.playPhaseThrough();
+    if (sim.cues.dash) audio.playDash();
+    if (sim.cues.adaptation) audio.playDirectorCue(sim.director.activeCallout?.classifierId);
+    if (sim.phase === 'OVERDRIVE' && lastPhaseRef.current !== 'OVERDRIVE') {
+      audio.playOverdriveCue();
+    }
+    lastPhaseRef.current = sim.phase;
+    if (sim.cues.hit) {
+      if (sim.player.shields <= 0) audio.playShieldsDown();
+      else audio.playHit();
+    }
+    if (sim.cues.clear) {
+      audio.playVictoryChord();
+    }
+  }, []);
+
+  const titleElement = (
+    <TitleScreen
+      kiosk={kiosk}
+      muted={muted}
+      mouseFollow={mouseFollow}
+      reducedFlash={reducedFlash}
+      selectedProfileId={selectedProfileId}
+      selectedArenaShape={selectedArenaShape}
+      profiles={PROFILES}
+      topScores={dailyScores}
+      personalBest={personalBest}
+      onPlay={() => launchRun(false)}
+      onToggleMouseFollow={() => setMouseFollow(v => !v)}
+      onToggleMute={() => {
+        audioRef.current?.unlock();
+        setMuted(m => {
+          const next = !m;
+          audioRef.current?.setMuted(next);
+          return next;
+        });
+      }}
+      onToggleReducedFlash={() => setReducedFlash(v => !v)}
+      onSelectProfile={setSelectedProfileId}
+      onSelectArenaShape={shape => {
+        setSelectedArenaShape(shape);
+        simulationRef.current.arenaShape = shape;
+      }}
+      onOpenLeaderboardWindow={() => window.open('#/leaderboard', 'vectorstorm-leaderboard')}
+    />
+  );
+
+  const resultsElement = scoutReport ? (
+    <ResultsScreen
+      report={scoutReport}
+      rank={resultRank}
+      qualifiesTopTen={qualifiesTopTen}
+      initialsOpen={initialsOpen}
+      topScores={dailyScores}
+      coachingLine={coachingLine}
+      badges={runBadges}
+      personalBest={personalBest}
+      onSaveInitials={persistCurrentRun}
+      onSkipInitials={() => {
+        sessionRef.current.initialsOpen = false;
+        setInitialsOpen(false);
+      }}
+      onRetry={() => launchRun(true)}
+      onTitle={() => {
+        returnToTitle(sessionRef.current, simulationRef.current);
+        setGameState('TITLE');
+      }}
+    />
+  ) : null;
+
+  if (rendererMode === '3d') {
+    const activePlay =
+      gameState === 'PLAYING' ||
+      gameState === 'PAUSED' ||
+      gameState === 'OUTRO' ||
+      gameState === 'ATTRACT';
+
+    return (
+      <main className="relative h-screen w-screen overflow-hidden bg-[#11151B] text-[#E8E3D8]">
+        {perfMonitor && <PerfOverlay monitor={perfMonitor} />}
+        <Arena3DCanvas
+          perfMonitor={perfMonitor ?? undefined}
+          simulationRef={simulationRef}
+          mouseFollow={mouseFollow}
+          reducedFlash={reducedFlash}
+          arenaShape={selectedArenaShape}
+          qualityMode={qualityMode}
+          runNonce={runNonce}
+          instantRestart={instantRestart}
+          onHudUpdate={setHud}
+          onRenderStats={setRenderStats}
+          onStateChange={handleStateChange}
+          onAudioCues={handleAudioCues}
+          onTelemetry={snap => {
+            if (simulationRef.current.state === 'PLAYING' || simulationRef.current.state === 'ATTRACT') {
+              channelRef.current?.publishTelemetry(snap);
+            }
+          }}
+          onUserActivity={() => {
+            audioRef.current?.unlock();
+            if (simulationRef.current.state === 'ATTRACT') {
+              wasAttractRunRef.current = false;
+              returnToTitle(sessionRef.current, simulationRef.current);
+              setGameState('TITLE');
+            }
+          }}
+          onPlayerInputInRun={() => markSessionRunInput(sessionRef.current)}
+          onBlurPause={() => {
+            pauseSessionOnBlur(sessionRef.current, simulationRef.current);
+            audioRef.current?.setPaused(true);
+            setGameState(simulationRef.current.state);
+          }}
+          onFocusResume={() => {
+            resumeSessionOnFocus(sessionRef.current, simulationRef.current);
+            audioRef.current?.setPaused(false);
+            setGameState(simulationRef.current.state);
+          }}
+          onWebGLUnavailable={() => setRendererMode('2d')}
+        />
+
+        {activePlay && (
+          <PrecisionHud
+            hud={hud}
+            qualityMode={qualityMode}
+            muted={muted}
+            kiosk={kiosk}
+            perfEnabled={Boolean(perfMonitor)}
+            renderStats={renderStats}
+            arenaShape={selectedArenaShape}
+            onToggleQuality={() => setQualityMode(q => (q === 'full' ? 'perf' : 'full'))}
+            onToggleMute={() => {
+              audioRef.current?.unlock();
+              setMuted(m => {
+                const next = !m;
+                audioRef.current?.setMuted(next);
+                return next;
+              });
+            }}
+            onRestart={() => launchRun(true)}
+          />
+        )}
+
+        {gameState === 'PAUSED' && (
+          <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#11151B]/72 backdrop-blur-sm">
+            <div className="border border-[#E8E3D8]/35 bg-[#11151B]/95 px-8 py-6 text-center font-mono">
+              <div className="text-2xl font-black tracking-[0.26em] text-[#E8E3D8]">PAUSED</div>
+              <p className="mt-2 text-xs text-[#A99BCB]">
+                Refocus window to resume · Press R for instant restart
+              </p>
+            </div>
+          </div>
+        )}
+
+        {gameState === 'TITLE' && (
+          <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#11151B]/45 p-6 backdrop-blur-[2px]">
+            <div className="flex w-full max-w-5xl flex-col gap-3">
+              <div className="flex items-center justify-between border border-[#E8E3D8]/25 bg-[#11151B]/88 px-4 py-2 font-mono text-xs">
+                <span className="tracking-[0.26em] text-[#D4F36A]">
+                  MOVE. DASH. SURVIVE 60 SECONDS.
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setQualityMode(q => (q === 'full' ? 'perf' : 'full'))}
+                    className="border border-[#A99BCB]/50 px-2.5 py-0.5 text-[#A99BCB] hover:bg-[#A99BCB]/15"
+                  >
+                    {qualityMode === 'full' ? '3D QUALITY: FULL' : '3D QUALITY: PERF'}
+                  </button>
+                  {!kiosk && (
+                    <button
+                      type="button"
+                      onClick={() => setRendererMode('2d')}
+                      className="border border-[#E8E3D8]/25 px-2.5 py-0.5 text-[#E8E3D8]/70 hover:text-[#E8E3D8]"
+                    >
+                      v1 2D
+                    </button>
+                  )}
+                </div>
+              </div>
+              {titleElement}
+            </div>
+          </div>
+        )}
+
+        {gameState === 'RESULTS' && resultsElement && (
+          <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#11151B]/72 p-6 backdrop-blur-sm">
+            {resultsElement}
+          </div>
+        )}
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-[#060B19] text-slate-100 flex flex-col lg:h-screen lg:overflow-hidden">
       {perfMonitor && <PerfOverlay monitor={perfMonitor} />}
@@ -362,7 +614,7 @@ export default function App() {
           {(gameState === 'PLAYING' || gameState === 'PAUSED' || gameState === 'ATTRACT') && (
             <button
               type="button"
-              onClick={launchRun}
+              onClick={() => launchRun(true)}
               className="rounded-lg border border-slate-700 px-3 py-1 font-mono text-xs text-slate-200 hover:bg-slate-800"
             >
               Restart (R)
@@ -387,30 +639,7 @@ export default function App() {
       </header>
 
       <div className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-2 lg:min-h-0">
-        {gameState === 'TITLE' && (
-          <TitleScreen
-            kiosk={kiosk}
-            muted={muted}
-            mouseFollow={mouseFollow}
-            reducedFlash={reducedFlash}
-            selectedProfileId={selectedProfileId}
-            profiles={PROFILES}
-            topScores={dailyScores}
-            onPlay={launchRun}
-            onToggleMouseFollow={() => setMouseFollow(v => !v)}
-            onToggleMute={() => {
-              audioRef.current?.unlock();
-              setMuted(m => {
-                const next = !m;
-                audioRef.current?.setMuted(next);
-                return next;
-              });
-            }}
-            onToggleReducedFlash={() => setReducedFlash(v => !v)}
-            onSelectProfile={setSelectedProfileId}
-            onOpenLeaderboardWindow={() => window.open('#/leaderboard', 'vectorstorm-leaderboard')}
-          />
-        )}
+        {gameState === 'TITLE' && titleElement}
 
         {(gameState === 'PLAYING' || gameState === 'PAUSED' || gameState === 'OUTRO' || gameState === 'ATTRACT') && (
           <div className="relative flex w-full max-w-6xl flex-col items-center justify-center gap-5 lg:flex-row lg:items-stretch">
@@ -478,25 +707,7 @@ export default function App() {
           </div>
         )}
 
-        {gameState === 'RESULTS' && scoutReport && (
-          <ResultsScreen
-            report={scoutReport}
-            rank={resultRank}
-            qualifiesTopTen={qualifiesTopTen}
-            initialsOpen={initialsOpen}
-            topScores={dailyScores}
-            onSaveInitials={persistCurrentRun}
-            onSkipInitials={() => {
-              sessionRef.current.initialsOpen = false;
-              setInitialsOpen(false);
-            }}
-            onRetry={launchRun}
-            onTitle={() => {
-              returnToTitle(sessionRef.current, simulationRef.current);
-              setGameState('TITLE');
-            }}
-          />
-        )}
+        {gameState === 'RESULTS' && resultsElement}
       </div>
     </main>
   );

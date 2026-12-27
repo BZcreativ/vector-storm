@@ -1,4 +1,5 @@
-import { resetRun, type ResetRunOptions, type Simulation } from './Simulation';
+import type {ArenaShapeId} from './ArenaShape';
+import {resetRun, type ResetRunOptions, type Simulation} from './Simulation';
 
 export interface SessionState {
   kiosk: boolean;
@@ -69,6 +70,7 @@ export function startSessionRun(
   resetRun(simulation, seed, {
     spawnWaves: options.spawnWaves ?? true,
     profileId: options.profileId,
+    arenaShape: options.arenaShape,
     enableShouldClassifiers: options.enableShouldClassifiers ?? true,
   });
   session.initialsOpen = false;
@@ -83,10 +85,12 @@ export function startAttractDemo(
   simulation: Simulation,
   seed: number,
   profileId?: string,
+  arenaShape?: ArenaShapeId,
 ): void {
   resetRun(simulation, seed, {
     spawnWaves: true,
     profileId,
+    arenaShape,
     enableShouldClassifiers: true,
   });
   simulation.state = 'ATTRACT';

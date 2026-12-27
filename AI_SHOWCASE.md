@@ -25,16 +25,17 @@ This document records observed engineering tasks, defects caught during verifica
   - `survival20sRate`: `0.998` (`>= 0.90`)
   - `directorEngagementRate`: `1.00` (`>= 0.80`)
 
-## 3. Multi-CLI Worktree Orchestration via JetBrains Central (`central run`)
+## 4. V2 3D Spatial Instrument & Multi-IDE JetBrains Workflow (WebStorm MCP + Rider)
 
-- **Isolated parallel tracks:**
-  - Track B (`?perf=1` Soak HUD & `16:9` desktop booth layout) was implemented in an isolated git worktree via Claude (`claude-sonnet-5-5`).
-  - Track C (`tools/extract_wave_profiles.py` local-only `.jsonl.zst` streaming extractor, `src/data/waveProfileLoader.ts`, and synthetic unit fixtures) was implemented in a parallel git worktree via Codex (`gpt-5.6-sol`), then verified against a local sparse clone of `stl-hackathon-2026-grid-starter` outside the repo (`3,411` bytes across `6` `grid-aggregate` profiles, `0` leaked identifiers, gitignored by `src/data/*.local.json`).
-  - **Zero-config-clobbering routing & `$0.00` commits:** `central run <agent> -- ...` routes agents through JetBrains Central (`127.0.0.1:19516`) per launch without mutating `~/.claude/settings.json` or `~/.codex/config.toml`, while `central run junie -- --model=junie-lite` executes scoped GitHub commit/push tasks at `$0.00` credit cost.
-- **Public deployment:** Published on GitHub Pages via `.github/workflows/deploy.yml` (clean CI build with authored profiles only; no proprietary GRID artifacts in git or `dist/`).
+- **Controlled Visual Exploration First (`explorations.html`):** Built three fair-comparison procedural Three.js worlds under locked camera, `y = 0` deck, player, hazards, and HUD — **A (Fragmented Field)**, **B (Living Membrane)**, and **C (Spatial Instrument)** — guided by two **Claude Opus 5.5** (`central run claude`) art-direction critiques. All three measured `< 2.7 ms` per frame (`FULL`) and `< 0.55 ms` per frame (`PERF`) at `1440×900` during `100%` escalation.
+- **Disjoint Parallel IDE Execution (`E:\Hackathon\wt-v2-storm-loom`):**
+  - **JetBrains Rider:** Implemented Milestone 3 (`src/utils/personalBestStore.ts`, `src/engine/Coaching.ts`, `TitleScreen.tsx` / `ResultsScreen.tsx` / `Leaderboard.tsx` Spatial Instrument refresh, plus `27` unit tests across `tests/personalBestStore.test.ts` and `tests/coaching.test.ts`) with zero `App.tsx` merge conflicts, executed `Balance Sim 500x` (`exit 0`, `29.18 s`), maintained documentation, and organized changes into 4 semantic JetBrains changelists (`V2-3D-Spatial-Instrument`, `V2-Offline-ElevenLabs-Audio`, `V2-Replay-Coaching-UI`, `V2-Docs-And-IDE-Workflow`).
+  - **JetBrains WebStorm MCP:** Used `webstorm` MCP directly for `analyze_calls` call-hierarchy inspection, `optimize_imports`, `Vitest Suite` runs, and `lint_files` (`0` errors / `0` warnings / `0` weak warnings after extracting `drawDeckGrid`) — catching deprecated `React.MutableRefObject` usage, unused locals, and duplicated deck/vernier/JSX logic across the TypeScript/React/Three.js modules. *(Observation: Rider targets `.sln`/`.csproj` inspections cleanly while WebStorm natively inspects standalone TypeScript/React/Three.js modules.)*
+- **Six-Colour Translucent Mineral Frame, 6 Playable Geometric Chambers & 17-Stem Offline Soundscape:** Added a 6-segment translucent crystal shader layer (`MeshPhysicalMaterial` with `transmission: 0`, Beer-Lambert interior absorption, baked `aEdge` bevels, opaque recessed spines, reactive graze/Overdrive bevel pulses, and a 1-draw-call floor spill shader; `177.4 FPS` FULL / `240.0 FPS` PERF at `1920×1080` on Intel UHD D3D11), **6 Playable Geometric Chambers** (`Square`, `Circle`, `Hexagon`, `Triangle`, `Ellipsoid`, `Cone`) sharing `src/engine/ArenaShape.ts` pure clamping + `WaveSpawner.ts` shape-masked `16×16` fairness solver + `src/v2/explorations/arenaChambers.ts` translucent 6-colour 3D geometry (`tests/arenaShapes.test.ts`), and a **17-Stem Offline ElevenLabs Soundscape + AI Director Voice Pack** (`public/audio/*.mp3`: 10 SFX/ambient stems + 7 AI Director TTS callout stems with 4.5s classifier cooldown, dynamic `280→1350 Hz` low-pass ambient drone, and procedural Web Audio fallback).
+- **Clean Integration:** Integrated Milestone 2 (`Choreography.ts`, elevated Mineral Violet AI Director reactions, `y = 0` ink streaks, extended `AudioSynth` cues, procedural front-curb onboarding) alongside Milestone 3 into `App.tsx`, while preserving `v1.0.0` untouched on `main` and `?renderer=2d` runtime fallback.
 
-## 4. Remaining Manual Booth Checks
+## 5. Remaining Manual Booth Checks
 
 The following operational items remain manual booth steps prior to final Devpost submission:
-- Recording JetBrains Air agent diff-review screenshots/video clips inside WebStorm/Rider.
-- Running the 30-minute continuous Attract Mode soak test in desktop Chrome with `?perf=1` enabled and recording final endurance metrics.
+- Recording JetBrains Air / WebStorm & Rider diff-review screenshots and 3-minute gameplay footage for the demo video.
+- Running a 30-minute continuous Attract Mode soak test (`?perf=1`) on physical booth hardware / integrated GPU laptop and logging sustained p99 frame times.
