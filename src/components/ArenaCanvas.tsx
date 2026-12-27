@@ -119,7 +119,7 @@ export function ArenaCanvas({
       const code = event.code;
       keysRef.current.add(code);
       if (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight') {
-        dashQueuedRef.current = true;
+        dashQueuedRef.current = simulationRef.current.state !== 'PAUSED';
       }
       if (
         code === 'KeyW' ||
@@ -207,6 +207,9 @@ export function ArenaCanvas({
         resetBotState(botRef.current);
       }
       prevSimState = sim.state;
+      if (sim.state === 'PAUSED') {
+        dashQueuedRef.current = false;
+      }
 
       if (!propsRef.current.pausedByOverlay && (sim.state === 'PLAYING' || sim.state === 'OUTRO' || sim.state === 'ATTRACT')) {
         accumulator += elapsedSec;

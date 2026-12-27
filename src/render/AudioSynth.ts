@@ -101,6 +101,7 @@ export interface AudioSynth {
   playGraze(multiplier: number): void;
   playDash(): void;
   playPhaseThrough(): void;
+  playDashReady(): void;
   playHit(): void;
   playClear(): void;
   playIntroThump(): void;
@@ -542,6 +543,10 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
         return;
       }
       playTone('sawtooth', 140, 45, 0.24, 0.16);
+    },
+
+    playDashReady() {
+      playTone('sine', 1350, 980, 0.045, 0.03);
     },
 
     playClear() {

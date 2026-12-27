@@ -32,6 +32,7 @@ VECTOR STORM V2 is a 60-second **procedural 3D survival arcade experience** desi
 | :--- | :--- |
 | Move | `WASD` / `Arrow Keys` (or toggle **Mouse Follow** on Title) |
 | Phase Dash (`180 ms` i-frames) | `Space` / `Shift` / `Left Click` |
+| Pause / Resume | `Esc` / `P` |
 | Instant Restart | `R` (disabled while typing initials) |
 | Mute / Unmute | `M` or top-right button |
 | Initials Entry | `A–Z` / `0–9`, `Arrow Keys`, `Backspace`, `Enter` to save, `Esc` to skip |

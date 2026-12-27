@@ -268,4 +268,37 @@ describe('Web Audio AudioSynth', () => {
     synth.playOverdriveCue();
     expect(ctx.oscillators.length).toBeGreaterThanOrEqual(4);
   });
+
+  it('creates a dash-ready voice only when active and unmuted', () => {
+    const createAudioSynth = getFunction(audioModule, 'createAudioSynth') as (deps: {
+      createContext: () => FakeAudioContext;
+      storage: MemoryStorage;
+    }) => {
+      unlock: () => void;
+      setMuted: (muted: boolean) => void;
+      setPaused: (paused: boolean) => void;
+      playDashReady: () => void;
+    };
+
+    const ctx = new FakeAudioContext();
+    const synth = createAudioSynth({ createContext: () => ctx, storage: new MemoryStorage() });
+    synth.unlock();
+    const sounds = [() => synth.playDashReady()];
+
+    for (const play of sounds) {
+      const voicesBefore = ctx.oscillators.length;
+      play();
+      expect(ctx.oscillators.length).toBeGreaterThan(voicesBefore);
+    }
+
+    const unmutedVoices = ctx.oscillators.length;
+    synth.setMuted(true);
+    for (const play of sounds) play();
+    expect(ctx.oscillators).toHaveLength(unmutedVoices);
+
+    synth.setMuted(false);
+    synth.setPaused(true);
+    for (const play of sounds) play();
+    expect(ctx.oscillators).toHaveLength(unmutedVoices);
+  });
 });

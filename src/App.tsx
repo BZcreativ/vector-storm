@@ -227,6 +227,7 @@ export default function App() {
 
   const launchRun = useCallback((instant = false) => {
     audioRef.current?.unlock();
+    audioRef.current?.setPaused(false);
     if (!instant) {
       audioRef.current?.playIntroThump();
     }
@@ -252,6 +253,32 @@ export default function App() {
     setGameState('PLAYING');
     setHud(buildHudSnapshot(simulationRef.current));
   }, [selectedArenaShape, selectedProfileId, simulationRef]);
+
+  const togglePause = useCallback(() => {
+    const sim = simulationRef.current;
+    const session = sessionRef.current;
+    if (sim.state === 'PLAYING') {
+      sim.state = 'PAUSED';
+      session.manualPause = true;
+      session.pausedMs = 0;
+      audioRef.current?.setPaused(true);
+    } else if (sim.state === 'PAUSED') {
+      sim.state = 'PLAYING';
+      session.manualPause = false;
+      session.pausedMs = 0;
+      audioRef.current?.setPaused(false);
+    } else {
+      return;
+    }
+    setGameState(sim.state);
+  }, [simulationRef]);
+
+  const quitToTitle = useCallback(() => {
+    audioRef.current?.setPaused(false);
+    wasAttractRunRef.current = false;
+    returnToTitle(sessionRef.current, simulationRef.current);
+    setGameState('TITLE');
+  }, [simulationRef]);
 
   const handleStateChange = useCallback(
     (nextState: Simulation['state']) => {
@@ -331,6 +358,9 @@ export default function App() {
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat) {
+        return;
+      }
       requestKioskFullscreenIfNeeded(sessionRef.current, () => {
         document.documentElement.requestFullscreen?.().catch(() => {});
       });
@@ -358,6 +388,11 @@ export default function App() {
         launchRun(true);
         return;
       }
+      if (action === 'TOGGLE_PAUSE') {
+        event.preventDefault();
+        togglePause();
+        return;
+      }
       if (action === 'TOGGLE_MUTE') {
         setMuted(m => {
           const next = !m;
@@ -374,7 +409,26 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [route, launchRun, simulationRef]);
+  }, [route, launchRun, simulationRef, togglePause]);
+
+  const handleAudioCues = useCallback((sim: Simulation) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.schedulePulse(sim.runTimeMs, sim.state === 'PLAYING');
+    audio.updateAmbient(sim.runTimeMs, sim.state === 'PLAYING');
+    if (sim.cues.graze) audio.playGraze(sim.cues.grazeMultiplier);
+    if (sim.cues.phase) audio.playPhaseThrough();
+    if (sim.cues.dash) audio.playDash();
+    if (sim.cues.dashReady) audio.playDashReady();
+    if (sim.cues.adaptation) audio.playDirectorCue(sim.director.activeCallout?.classifierId);
+    if (sim.phase === 'OVERDRIVE' && lastPhaseRef.current !== 'OVERDRIVE') {
+      audio.playOverdriveCue();
+    }
+    lastPhaseRef.current = sim.phase;
+    if (sim.cues.hit) audio.playHit();
+    if (sim.cues.death) audio.playShieldsDown();
+    if (sim.cues.clear) audio.playVictoryChord();
+  }, []);
 
   if (route === 'leaderboard') {
     return (
@@ -396,28 +450,6 @@ export default function App() {
       </main>
     );
   }
-
-  const handleAudioCues = useCallback((sim: Simulation) => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.schedulePulse(sim.runTimeMs, sim.state === 'PLAYING');
-    audio.updateAmbient(sim.runTimeMs, sim.state === 'PLAYING');
-    if (sim.cues.graze) audio.playGraze(sim.cues.grazeMultiplier);
-    if (sim.cues.phase) audio.playPhaseThrough();
-    if (sim.cues.dash) audio.playDash();
-    if (sim.cues.adaptation) audio.playDirectorCue(sim.director.activeCallout?.classifierId);
-    if (sim.phase === 'OVERDRIVE' && lastPhaseRef.current !== 'OVERDRIVE') {
-      audio.playOverdriveCue();
-    }
-    lastPhaseRef.current = sim.phase;
-    if (sim.cues.hit) {
-      if (sim.player.shields <= 0) audio.playShieldsDown();
-      else audio.playHit();
-    }
-    if (sim.cues.clear) {
-      audio.playVictoryChord();
-    }
-  }, []);
 
   const titleElement = (
     <TitleScreen
@@ -614,21 +646,37 @@ export default function App() {
           {(gameState === 'PLAYING' || gameState === 'PAUSED' || gameState === 'ATTRACT') && (
             <button
               type="button"
-              onClick={() => launchRun(true)}
+              onClick={event => {
+                launchRun(true);
+                event.currentTarget.blur();
+              }}
               className="rounded-lg border border-slate-700 px-3 py-1 font-mono text-xs text-slate-200 hover:bg-slate-800"
             >
               Restart (R)
             </button>
           )}
+          {gameState === 'PLAYING' && (
+            <button
+              type="button"
+              onClick={event => {
+                togglePause();
+                event.currentTarget.blur();
+              }}
+              className="rounded-lg border border-slate-700 px-3 py-1 font-mono text-xs text-slate-200 hover:bg-slate-800"
+            >
+              Pause (P)
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => {
+            onClick={event => {
               audioRef.current?.unlock();
               setMuted(m => {
                 const next = !m;
                 audioRef.current?.setMuted(next);
                 return next;
               });
+              event.currentTarget.blur();
             }}
             aria-label="Toggle Mute"
             className="rounded-lg border border-slate-700 px-3 py-1 font-mono text-xs text-slate-200 hover:bg-slate-800"
@@ -651,15 +699,7 @@ export default function App() {
                 reducedFlash={reducedFlash}
                 onHudUpdate={setHud}
                 onStateChange={handleStateChange}
-                onAudioCues={sim => {
-                  const audio = audioRef.current;
-                  if (!audio) return;
-                  audio.schedulePulse(sim.runTimeMs, sim.state === 'PLAYING');
-                  if (sim.cues.graze) audio.playGraze(sim.cues.grazeMultiplier);
-                  if (sim.cues.dash) audio.playDash();
-                  if (sim.cues.hit) audio.playHit();
-                  if (sim.cues.clear) audio.playClear();
-                }}
+                onAudioCues={handleAudioCues}
                 onTelemetry={snap => {
                   if (simulationRef.current.state === 'PLAYING' || simulationRef.current.state === 'ATTRACT') {
                     channelRef.current?.publishTelemetry(snap);
@@ -681,18 +721,48 @@ export default function App() {
                 }}
                 onFocusResume={() => {
                   resumeSessionOnFocus(sessionRef.current, simulationRef.current);
-                  audioRef.current?.setPaused(false);
+                  if (!sessionRef.current.manualPause) {
+                    audioRef.current?.setPaused(false);
+                  }
                   setGameState(simulationRef.current.state);
                 }}
               />
               {gameState === 'PAUSED' && (
-                <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-[#060B19]/80 backdrop-blur-sm">
+                <div
+                  role="dialog"
+                  aria-label="Paused menu"
+                  className="absolute inset-0 flex items-center justify-center rounded-xl bg-[#060B19]/80 backdrop-blur-sm"
+                >
                   <div className="text-center">
-                    <div className="font-mono text-2xl font-black tracking-[0.2em] text-cyan-300">
+                    <h2 className="font-mono text-2xl font-black tracking-[0.2em] text-cyan-300">
                       PAUSED
+                    </h2>
+                    <div className="mt-5 flex flex-wrap justify-center gap-3">
+                      <button
+                        type="button"
+                        autoFocus
+                        onClick={togglePause}
+                        className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-black text-slate-950 hover:bg-cyan-300"
+                      >
+                        RESUME
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => launchRun(true)}
+                        className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-800"
+                      >
+                        RESTART (R)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={quitToTitle}
+                        className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-800"
+                      >
+                        QUIT TO MENU
+                      </button>
                     </div>
                     <p className="mt-2 font-mono text-xs text-slate-300">
-                      Refocus window to resume · Press R to restart
+                      Esc or P to resume
                     </p>
                   </div>
                 </div>
