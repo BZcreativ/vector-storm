@@ -380,12 +380,13 @@ function applyHazardContact(hazard: Hazard, simulation: Simulation): void {
   if (graze && !hazard.grazeAwarded && !hazard.hitAwarded && !hazard.phaseAwarded) {
     hazard.grazeAwarded = true;
     simulation.grazes += 1;
+    const multiplierAtCap = simulation.multiplier >= MAX_MULTIPLIER;
     simulation.multiplier = Math.min(MAX_MULTIPLIER, simulation.multiplier + 0.25);
     simulation.peakMultiplier = Math.max(simulation.peakMultiplier, simulation.multiplier);
     simulation.hitStopTicks = 2;
     simulation.cues.graze = true;
     simulation.cues.grazeMultiplier = simulation.multiplier;
-    emitCallout(simulation, playerPosition.x, playerPosition.y - 14, '+0.25x', '#00AEEF');
+    emitCallout(simulation, playerPosition.x, playerPosition.y - 14, multiplierAtCap ? 'MAX 5x' : '+0.25x', '#00AEEF');
     emitParticleBurst(simulation, playerPosition.x, playerPosition.y, 8, '#00AEEF', 180);
   }
 }
@@ -544,8 +545,17 @@ function stepWaveScheduling(simulation: Simulation): void {
   simulation.nextBeatTimerMs = phaseConfig.burstIntervalMs;
 }
 
+function decayEffectTimers(simulation: Simulation): void {
+  simulation.dashReadyFlashMs = Math.max(0, simulation.dashReadyFlashMs - TICK_MS);
+  simulation.shieldFlashMs = Math.max(0, simulation.shieldFlashMs - TICK_MS);
+  simulation.adaptationFlashMs = Math.max(0, simulation.adaptationFlashMs - TICK_MS);
+  simulation.screenFlashMs = Math.max(0, simulation.screenFlashMs - TICK_MS);
+  simulation.shakeMs = Math.max(0, simulation.shakeMs - TICK_MS);
+}
+
 function finishOutro(simulation: Simulation): void {
   simulation.outroTicks += 1;
+  decayEffectTimers(simulation);
   simulation.particlePool.forEachActive(updateParticle, simulation);
   simulation.calloutPool.forEachActive(updateCallout, simulation);
   if (simulation.outroTicks >= OUTRO_TICKS) {
@@ -679,11 +689,7 @@ export function stepSimulation(simulation: Simulation, input: InputFrame, dt = T
     return;
   }
 
-  simulation.dashReadyFlashMs = Math.max(0, simulation.dashReadyFlashMs - TICK_MS);
-  simulation.shieldFlashMs = Math.max(0, simulation.shieldFlashMs - TICK_MS);
-  simulation.adaptationFlashMs = Math.max(0, simulation.adaptationFlashMs - TICK_MS);
-  simulation.screenFlashMs = Math.max(0, simulation.screenFlashMs - TICK_MS);
-  simulation.shakeMs = Math.max(0, simulation.shakeMs - TICK_MS);
+  decayEffectTimers(simulation);
 
   if (simulation.hitStopTicks > 0) {
     simulation.hitStopTicks -= 1;

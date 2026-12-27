@@ -20,6 +20,11 @@ type Simulation = {
   grazes: number;
   phaseThroughs: number;
   hitStopTicks: number;
+  dashReadyFlashMs: number;
+  shieldFlashMs: number;
+  adaptationFlashMs: number;
+  screenFlashMs: number;
+  shakeMs: number;
   random: () => number;
   player: {
     position: Vector2;
@@ -31,6 +36,7 @@ type Simulation = {
     isDashing: boolean;
   };
   hazardPool: { activeCount: number };
+  calloutPool: { forEachActive: (callback: (item: { text: string }) => void) => void };
 };
 
 function getFunction(module: object, name: string): (...args: never[]) => unknown {
@@ -71,6 +77,12 @@ function spawnSweep(simulation: Simulation, start: Vector2, end: Vector2): Hazar
   const hazard = spawnSweepBeam(simulation, start, end);
   expect(hazard).toBeDefined();
   return hazard!;
+}
+
+function activeCallouts(simulation: Simulation): string[] {
+  const texts: string[] = [];
+  simulation.calloutPool.forEachActive(item => texts.push(item.text));
+  return texts;
 }
 
 describe('Solo Storm simulation', () => {
@@ -157,7 +169,7 @@ describe('Solo Storm simulation', () => {
     expect(simulation.state).toBe('RESULTS');
   });
 
-  it('enters the 0.8 second outro after the third shield hit', () => {
+  it('enters the 0.8 second outro after the third shield hit and decays visual timers', () => {
     const simulation = createRun();
     for (let hit = 0; hit < 3; hit += 1) {
       spawnSweep(simulation, { x: 400, y: 0 }, { x: 400, y: 800 });
@@ -169,7 +181,20 @@ describe('Solo Storm simulation', () => {
     }
 
     expect(simulation.state).toBe('OUTRO');
-    stepFor(simulation, 48);
+    expect(simulation.shakeMs).toBeGreaterThan(0);
+    expect(simulation.screenFlashMs).toBeGreaterThan(0);
+    simulation.adaptationFlashMs = 350;
+    simulation.dashReadyFlashMs = 350;
+    stepFor(simulation, 24);
+    expect([
+      simulation.shakeMs,
+      simulation.screenFlashMs,
+      simulation.shieldFlashMs,
+      simulation.adaptationFlashMs,
+      simulation.dashReadyFlashMs,
+    ]).toEqual([0, 0, 0, 0, 0]);
+    expect(simulation.state).toBe('OUTRO');
+    stepFor(simulation, 24);
     expect(simulation.state).toBe('RESULTS');
   });
 });
@@ -227,6 +252,20 @@ describe('hazard timing, scoring, and activation locks', () => {
     }
     stepFor(capped, 39);
     expect(capped.multiplier).toBe(5);
+  });
+
+  it('shows the max-multiplier callout only when a graze starts at the cap', () => {
+    const belowCap = createRun();
+    spawnSweep(belowCap, { x: 0, y: 437 }, { x: 800, y: 437 });
+    stepFor(belowCap, 39);
+    expect(activeCallouts(belowCap)).toContain('+0.25x');
+
+    const atCap = createRun();
+    atCap.multiplier = 5;
+    spawnSweep(atCap, { x: 0, y: 437 }, { x: 800, y: 437 });
+    stepFor(atCap, 39);
+    expect(activeCallouts(atCap)).toContain('MAX 5x');
+    expect(activeCallouts(atCap)).not.toContain('+0.25x');
   });
 
   it('freezes two whole simulation ticks on graze hit-stop', () => {

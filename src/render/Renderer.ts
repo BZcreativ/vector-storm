@@ -45,20 +45,21 @@ function drawAdditiveLine(
   outerColor: string,
   coreColor: string,
   width: number,
+  alpha: number,
 ): void {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
 
   ctx.strokeStyle = outerColor;
-  ctx.globalAlpha = 0.24;
+  ctx.globalAlpha = 0.24 * alpha;
   ctx.lineWidth = width * 2.2;
   ctx.beginPath();
   ctx.moveTo(x1, y1);
   ctx.lineTo(x2, y2);
   ctx.stroke();
 
-  ctx.globalAlpha = 0.55;
+  ctx.globalAlpha = 0.55 * alpha;
   ctx.lineWidth = width * 1.25;
   ctx.beginPath();
   ctx.moveTo(x1, y1);
@@ -66,7 +67,7 @@ function drawAdditiveLine(
   ctx.stroke();
 
   ctx.strokeStyle = coreColor;
-  ctx.globalAlpha = 0.95;
+  ctx.globalAlpha = 0.95 * alpha;
   ctx.lineWidth = Math.max(2, width * 0.45);
   ctx.beginPath();
   ctx.moveTo(x1, y1);
@@ -83,6 +84,7 @@ function drawAdditiveCircle(
   outerColor: string,
   coreColor: string,
   bandWidth: number,
+  alpha: number,
 ): void {
   if (radius <= 0) {
     return;
@@ -91,20 +93,20 @@ function drawAdditiveCircle(
   ctx.globalCompositeOperation = 'lighter';
 
   ctx.strokeStyle = outerColor;
-  ctx.globalAlpha = 0.24;
+  ctx.globalAlpha = 0.24 * alpha;
   ctx.lineWidth = bandWidth * 2.2;
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.globalAlpha = 0.58;
+  ctx.globalAlpha = 0.58 * alpha;
   ctx.lineWidth = bandWidth * 1.2;
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.strokeStyle = coreColor;
-  ctx.globalAlpha = 0.95;
+  ctx.globalAlpha = 0.95 * alpha;
   ctx.lineWidth = Math.max(2, bandWidth * 0.4);
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
@@ -123,18 +125,34 @@ function drawHazard(hazard: Hazard, ctx: CanvasRenderingContext2D): void {
       hazard.kind === 'CROSSFIRE_VECTOR'
         ? hazard.variant === 'RED'
           ? '#FF3355'
-          : '#00E5FF'
+          : '#9D5CFF'
         : '#FFB800';
     const coreColor =
       hazard.kind === 'CROSSFIRE_VECTOR'
         ? hazard.variant === 'RED'
           ? '#FFE0E6'
-          : '#E0FCFF'
+          : '#EFE3FF'
         : '#FFF6D6';
     if (hazard.phase === 'TELEGRAPH') {
       const progress = Math.min(1, hazard.elapsedMs / Math.max(1, hazard.telegraphMs));
       ctx.save();
       ctx.strokeStyle = beamColor;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.1;
+      ctx.lineWidth = 22;
+      ctx.beginPath();
+      ctx.moveTo(hazard.start.x, hazard.start.y);
+      ctx.lineTo(hazard.end.x, hazard.end.y);
+      ctx.stroke();
+      if (progress > 0) {
+        ctx.globalAlpha = 0.16;
+        ctx.lineWidth = 22 * progress;
+        ctx.beginPath();
+        ctx.moveTo(hazard.start.x, hazard.start.y);
+        ctx.lineTo(hazard.end.x, hazard.end.y);
+        ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
       ctx.globalAlpha = 0.35 + progress * 0.55;
       ctx.lineWidth = 2 + progress * 2;
       ctx.setLineDash([10, 8]);
@@ -146,8 +164,7 @@ function drawHazard(hazard: Hazard, ctx: CanvasRenderingContext2D): void {
       return;
     }
     ctx.save();
-    ctx.globalAlpha = fadeAlpha;
-    drawAdditiveLine(ctx, hazard.start.x, hazard.start.y, hazard.end.x, hazard.end.y, beamColor, coreColor, 22);
+    drawAdditiveLine(ctx, hazard.start.x, hazard.start.y, hazard.end.x, hazard.end.y, beamColor, coreColor, 22, fadeAlpha);
     ctx.restore();
     return;
   }
@@ -158,6 +175,11 @@ function drawHazard(hazard: Hazard, ctx: CanvasRenderingContext2D): void {
     const pulseR = 8 + Math.sin(progress * Math.PI * 4) * 5 + progress * 14;
     ctx.save();
     ctx.strokeStyle = '#FF2A85';
+    ctx.globalAlpha = 0.4;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(hazard.center.x, hazard.center.y, hazard.maxRadius, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.globalAlpha = 0.55 + progress * 0.4;
     ctx.lineWidth = 2.5;
     ctx.beginPath();
@@ -172,8 +194,7 @@ function drawHazard(hazard: Hazard, ctx: CanvasRenderingContext2D): void {
   }
 
   ctx.save();
-  ctx.globalAlpha = fadeAlpha;
-  drawAdditiveCircle(ctx, hazard.center.x, hazard.center.y, hazard.radius, '#FF2A85', '#FFD9EA', 14);
+  drawAdditiveCircle(ctx, hazard.center.x, hazard.center.y, hazard.radius, '#FF2A85', '#FFD9EA', 14, fadeAlpha);
   ctx.restore();
 }
 
@@ -206,6 +227,47 @@ function drawCallout(item: CalloutItem, ctx: CanvasRenderingContext2D): void {
   ctx.restore();
 }
 
+function drawPlayerShip(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  angle: number,
+  strokeColor: string,
+  coreColor: string,
+  alpha: number,
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.globalAlpha = alpha;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.strokeStyle = '#060B19';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(14, 0);
+  ctx.lineTo(-10, 10);
+  ctx.lineTo(-5, 0);
+  ctx.lineTo(-10, -10);
+  ctx.closePath();
+  ctx.stroke();
+
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.moveTo(14, 0);
+  ctx.lineTo(-10, 10);
+  ctx.lineTo(-5, 0);
+  ctx.lineTo(-10, -10);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.fillStyle = coreColor;
+  ctx.beginPath();
+  ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 export function renderFrame(
   ctx: CanvasRenderingContext2D,
   simulation: Readonly<Simulation>,
@@ -228,8 +290,9 @@ export function renderFrame(
   let shakeY = 0;
   if (!reducedFlash && simulation.shakeMs > 0) {
     const amp = (simulation.shakeMs / 220) * 6;
-    shakeX = Math.sin(simulation.runTicks * 2.7) * amp;
-    shakeY = Math.cos(simulation.runTicks * 3.1) * amp;
+    const shakePhase = simulation.runTicks + simulation.outroTicks;
+    shakeX = Math.sin(shakePhase * 2.7) * amp;
+    shakeY = Math.cos(shakePhase * 3.1) * amp;
   }
 
   ctx.translate(viewport.originX + shakeX, viewport.originY + shakeY);
@@ -309,28 +372,32 @@ export function renderFrame(
   ctx.restore();
 
   // Player body (#00AEEF) with flicker during post-hit invulnerability
+  const invulnerable = !player.isDashing && player.invulnerabilityMs > 0;
   const flickerHidden =
-    !player.isDashing && player.invulnerabilityMs > 0 && Math.floor(simulation.runTicks / 3) % 2 === 1;
+    !reducedFlash && invulnerable && Math.floor(simulation.runTicks / 3) % 2 === 1;
   if (!flickerHidden) {
     const angle = Math.atan2(player.lastDirection.y, player.lastDirection.x);
-    ctx.save();
-    ctx.translate(px, py);
-    ctx.rotate(angle);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = player.isDashing ? '#FFFFFF' : '#00AEEF';
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.moveTo(14, 0);
-    ctx.lineTo(-10, 10);
-    ctx.lineTo(-5, 0);
-    ctx.lineTo(-10, -10);
-    ctx.closePath();
-    ctx.stroke();
-    ctx.fillStyle = player.isDashing ? '#E0F7FF' : '#00AEEF';
-    ctx.beginPath();
-    ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    const shipAlpha = reducedFlash && invulnerable ? 0.5 : 1;
+    const strokeColor = player.isDashing ? '#FFFFFF' : '#00AEEF';
+    const coreColor = player.isDashing ? '#E0F7FF' : '#F4FBFF';
+    if (player.isDashing && player.dashRemainingMs > 0) {
+      const dashProgress = 1 - Math.min(1, player.dashRemainingMs / 180);
+      const trailLength = dashProgress * 36;
+      for (let ghost = 3; ghost > 0; ghost -= 1) {
+        const distance = (trailLength * ghost) / 3;
+        const ghostAlpha = shipAlpha * (1 - ghost / 4) * 0.45;
+        drawPlayerShip(
+          ctx,
+          px - player.dashDirection.x * distance,
+          py - player.dashDirection.y * distance,
+          angle,
+          strokeColor,
+          coreColor,
+          ghostAlpha,
+        );
+      }
+    }
+    drawPlayerShip(ctx, px, py, angle, strokeColor, coreColor, shipAlpha);
   }
 
   // Callouts
