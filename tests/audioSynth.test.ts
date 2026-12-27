@@ -24,8 +24,16 @@ class FakeOscillator extends FakeAudioNode {
   }
 }
 
+class FakeCompressor extends FakeAudioNode {
+  threshold = { value: 0 };
+  knee = { value: 0 };
+  ratio = { value: 0 };
+  attack = { value: 0 };
+  release = { value: 0 };
+}
+
 class FakeGain extends FakeAudioNode {
-  gain = { value: 1, setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() };
+  gain = { value: 1, setTargetAtTime: vi.fn(), setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() };
 }
 
 class FakeBufferSource extends FakeAudioNode {
@@ -84,6 +92,9 @@ class FakeAudioContext {
     const f = new FakeBiquadFilter();
     this.biquadFilters.push(f);
     return f;
+  }
+  createDynamicsCompressor(): FakeCompressor {
+    return new FakeCompressor();
   }
   createBuffer(_ch: number, len: number): { getChannelData: () => Float32Array } {
     return { getChannelData: () => new Float32Array(len) };
@@ -181,7 +192,7 @@ describe('Web Audio AudioSynth', () => {
   });
 
   it('lazily decodes local offline SFX stems, scales graze pitch, throttles voice lines, and caps sample voices at 12', async () => {
-    expect(Object.values(audioModule.SFX_FILES)).toHaveLength(17);
+    expect(Object.values(audioModule.SFX_FILES)).toHaveLength(23);
     for (const file of Object.values(audioModule.SFX_FILES)) {
       expect(file).toMatch(/\.mp3$/);
       expect(file).not.toMatch(/^https?:\/\//i);
@@ -203,9 +214,9 @@ describe('Web Audio AudioSynth', () => {
 
     synth.unlock();
     await vi.waitFor(() => {
-      expect(synth.loadedSampleCount()).toBe(17);
+      expect(synth.loadedSampleCount()).toBe(23);
     });
-    expect(loadSample).toHaveBeenCalledTimes(17);
+    expect(loadSample).toHaveBeenCalledTimes(23);
 
     // Play sample cues cleanly through BufferSource (+ dedicated AI voice callout lines)
     synth.playIntroThump();
@@ -215,7 +226,7 @@ describe('Web Audio AudioSynth', () => {
     synth.playDirectorCue('CENTER_HUGGER'); // +1 directorCue sting +1 voiceCenter
     synth.playDirectorCue('DASH_SPAMMER'); // +1 directorCue sting (voice throttled within 4.5s)
     ctx.currentTime += 5.0;
-    synth.playOverdriveCue(); // +1 overdriveRise +1 voiceOverdrive
+    synth.playOverdriveCue(); // +1 overdriveHit +1 voiceOverdrive
     synth.playHit();
     synth.playShieldsDown(); // +1 shieldsDown +1 voiceShieldsDown (interrupts voiceOverdrive cleanly)
     synth.playVictoryChord(); // +1 victoryChord +1 voiceCleared
@@ -224,19 +235,6 @@ describe('Web Audio AudioSynth', () => {
     expect(ctx.bufferSources[2]?.playbackRate.value).toBeGreaterThan(1);
     expect(ctx.bufferSources[4]?.playbackRate.value).toBeLessThan(1);
     expect(ctx.bufferSources[6]?.playbackRate.value).toBeGreaterThan(1.15);
-
-    // Looping ambient bed sweeps lowpass filter cleanly and stops when !isPlaying
-    synth.updateAmbient(0, true);
-    expect(ctx.bufferSources).toHaveLength(15);
-    const ambientSrc = ctx.bufferSources[14];
-    const ambientFilter = ctx.biquadFilters[0];
-    expect(ambientSrc?.loop).toBe(true);
-    expect(ambientFilter?.frequency.setValueAtTime).toHaveBeenLastCalledWith(280, ctx.currentTime);
-    synth.updateAmbient(60_000, true);
-    expect(ambientFilter?.frequency.setValueAtTime).toHaveBeenLastCalledWith(1350, ctx.currentTime);
-    synth.updateAmbient(60_000, false);
-    expect(ambientSrc?.stopped).toBe(true);
-    expect(ambientSrc?.disconnected).toBe(true);
 
     // Voice cap (12) still enforced when spamming sample cues
     for (let i = 0; i < 10; i += 1) {
@@ -247,6 +245,61 @@ describe('Web Audio AudioSynth', () => {
 
     synth.dispose();
     expect(synth.loadedSampleCount()).toBe(0);
+  });
+
+  it('crossfades music by game state, ducks it under voice lines and mutes it on its own bus', async () => {
+    const ctx = new FakeAudioContext();
+    const synth = audioModule.createAudioSynth({
+      createContext: () => ctx,
+      storage: new MemoryStorage(),
+      loadSample: async (url: string) => new TextEncoder().encode(url).buffer,
+    });
+
+    // Requested before the samples load: the track starts as soon as it is decoded
+    synth.setMusic('musicMenu');
+    synth.unlock();
+    await vi.waitFor(() => expect(ctx.bufferSources).toHaveLength(1));
+    await vi.waitFor(() => expect(synth.loadedSampleCount()).toBe(23));
+    const musicBus = ctx.gains[1]; // gains[0] is the master
+    expect(ctx.bufferSources[0]?.loop).toBe(true);
+
+    synth.setMusic('musicRun');
+    synth.setMusic('musicRun');
+    expect(ctx.bufferSources).toHaveLength(2);
+    expect(ctx.bufferSources[0]?.stopped).toBe(true);
+    synth.schedulePulse(1000, true);
+    expect(ctx.oscillators).toHaveLength(0);
+
+    synth.playOverdriveCue();
+    expect(musicBus?.gain.setTargetAtTime).toHaveBeenLastCalledWith(0.4, ctx.currentTime, 0.04);
+    ctx.bufferSources[3]?.stop();
+    expect(musicBus?.gain.setTargetAtTime).toHaveBeenLastCalledWith(1, ctx.currentTime, 0.2);
+
+    synth.setMuted(true);
+    expect(musicBus?.gain.setTargetAtTime).toHaveBeenLastCalledWith(0, ctx.currentTime, 0.03);
+    synth.setMuted(false);
+    synth.setMusic(null);
+    expect(ctx.bufferSources[1]?.stopped).toBe(true);
+    synth.dispose();
+  });
+
+  it('plays one sound per volley for hazard cues', async () => {
+    const ctx = new FakeAudioContext();
+    const synth = audioModule.createAudioSynth({
+      createContext: () => ctx,
+      storage: new MemoryStorage(),
+      loadSample: async (url: string) => new TextEncoder().encode(url).buffer,
+    });
+    synth.unlock();
+    await vi.waitFor(() => expect(synth.loadedSampleCount()).toBe(23));
+
+    synth.playBeamFire();
+    synth.playBeamFire();
+    synth.playRingFire();
+    expect(ctx.bufferSources).toHaveLength(2);
+    ctx.currentTime += 0.2;
+    synth.playBeamFire();
+    expect(ctx.bufferSources).toHaveLength(3);
   });
 
   it('falls back silently to procedural synth when sample loading fails offline', async () => {

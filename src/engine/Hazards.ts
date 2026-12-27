@@ -69,6 +69,7 @@ function prepareHazard(hazard: Hazard, kind: HazardKind, simulation: Simulation,
   hazard.hitAwarded = false;
   hazard.telegraphCoveredPlayer = false;
   hazard.dodgeLeadRecorded = false;
+  simulation.cues.telegraph = true;
 }
 
 export function spawnSweepBeam(

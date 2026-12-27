@@ -203,6 +203,35 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (gameState === 'OUTRO') {
+      audioRef.current?.setMusic(null);
+    } else if (gameState !== 'PLAYING' && gameState !== 'PAUSED') {
+      audioRef.current?.setMusic('musicMenu');
+    }
+  }, [gameState]);
+
+  // Browsers only allow sound after a real input, so any click or key on the title starts the menu music.
+  useEffect(() => {
+    if (route !== 'game') {
+      return;
+    }
+    const unlock = () => audioRef.current?.unlock();
+    const onClick = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest('button')) {
+        audioRef.current?.playClick();
+      }
+    };
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    window.addEventListener('click', onClick);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      window.removeEventListener('click', onClick);
+    };
+  }, [route]);
+
   const persistCurrentRun = useCallback(
     (initials: string) => {
       if (scoreSavedForRunRef.current || !scoutReport) {
@@ -235,6 +264,9 @@ export default function App() {
     if (!instant) {
       audioRef.current?.playIntroThump();
     }
+    // Clearing first makes a restart begin the track again.
+    audioRef.current?.setMusic(null);
+    audioRef.current?.setMusic('musicRun');
     requestKioskFullscreenIfNeeded(sessionRef.current, () => {
       document.documentElement.requestFullscreen?.().catch(() => {});
     });
@@ -298,9 +330,6 @@ export default function App() {
       }
 
       setGameState(nextState);
-      if (nextState !== 'PLAYING') {
-        audioRef.current?.updateAmbient(0, false);
-      }
       if (nextState === 'RESULTS') {
         const report = buildScoutReport(simulationRef.current);
         const now = new Date();
@@ -419,7 +448,6 @@ export default function App() {
     const audio = audioRef.current;
     if (!audio) return;
     audio.schedulePulse(sim.runTimeMs, sim.state === 'PLAYING');
-    audio.updateAmbient(sim.runTimeMs, sim.state === 'PLAYING');
     if (sim.cues.graze) audio.playGraze(sim.cues.grazeMultiplier);
     if (sim.cues.phase) audio.playPhaseThrough();
     if (sim.cues.dash) audio.playDash();
@@ -427,8 +455,14 @@ export default function App() {
     if (sim.cues.adaptation) audio.playDirectorCue(sim.director.activeCallout?.classifierId);
     if (sim.phase === 'OVERDRIVE' && lastPhaseRef.current !== 'OVERDRIVE') {
       audio.playOverdriveCue();
+      if (sim.state === 'PLAYING') audio.setMusic('musicOverdrive');
     }
     lastPhaseRef.current = sim.phase;
+    if (sim.state === 'PLAYING') {
+      if (sim.cues.telegraph) audio.playTelegraph();
+      if (sim.cues.beamFire) audio.playBeamFire();
+      if (sim.cues.ringFire) audio.playRingFire();
+    }
     if (sim.cues.hit) audio.playHit();
     if (sim.cues.death) audio.playShieldsDown();
     if (sim.cues.clear) audio.playVictoryChord();

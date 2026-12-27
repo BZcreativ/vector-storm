@@ -72,6 +72,9 @@ export interface TickCues {
   clear: boolean;
   adaptation: boolean;
   death: boolean;
+  telegraph: boolean;
+  beamFire: boolean;
+  ringFire: boolean;
 }
 
 export interface ResetRunOptions {
@@ -196,6 +199,9 @@ function clearCues(cues: TickCues): void {
   cues.clear = false;
   cues.adaptation = false;
   cues.death = false;
+  cues.telegraph = false;
+  cues.beamFire = false;
+  cues.ringFire = false;
 }
 
 function emitParticleBurst(
@@ -404,6 +410,7 @@ function processHazard(hazard: Hazard, simulation: Simulation): void {
   if (isFatalOutro(simulation)) {
     return;
   }
+  const wasTelegraph = hazard.phase === 'TELEGRAPH';
   if (!advanceHazard(hazard, TICK_MS)) {
     if (hazard.adaptationId > 0 && hazard.adaptationId < ADAPTATION_SLOTS) {
       const id = hazard.adaptationId;
@@ -416,6 +423,10 @@ function processHazard(hazard: Hazard, simulation: Simulation): void {
     }
     simulation.hazardPool.release(hazard);
     return;
+  }
+  if (wasTelegraph && hazard.phase === 'LETHAL') {
+    if (hazard.kind === 'PULSE_RING') simulation.cues.ringFire = true;
+    else simulation.cues.beamFire = true;
   }
   if (hazard.phase === 'TELEGRAPH') {
     trackDodgeLead(hazard, simulation);
@@ -657,6 +668,9 @@ export function createSimulation(): Simulation {
       clear: false,
       adaptation: false,
       death: false,
+      telegraph: false,
+      beamFire: false,
+      ringFire: false,
     },
   };
   return simulation;

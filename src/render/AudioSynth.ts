@@ -10,8 +10,14 @@ export const SFX_FILES = {
   hit: 'hit.mp3',
   shieldsDown: 'shields-down.mp3',
   victoryChord: 'victory-chord.mp3',
-  ambientBed: 'ambient-bed.mp3',
-  overdriveRise: 'overdrive-rise.mp3',
+  overdriveHit: 'overdrive-hit.mp3',
+  telegraph: 'telegraph.mp3',
+  beamFire: 'beam-fire.mp3',
+  ringFire: 'ring-fire.mp3',
+  uiClick: 'ui-click.mp3',
+  musicMenu: 'music-menu.mp3',
+  musicRun: 'music-run.mp3',
+  musicOverdrive: 'music-overdrive.mp3',
   voiceCenter: 'voice-center.mp3',
   voiceCorner: 'voice-corner.mp3',
   voiceEdge: 'voice-edge.mp3',
@@ -22,6 +28,14 @@ export const SFX_FILES = {
 } as const;
 
 export type SfxKey = keyof typeof SFX_FILES;
+export type MusicKey = 'musicMenu' | 'musicRun' | 'musicOverdrive';
+
+const MUSIC_GAIN: Record<MusicKey, number> = { musicMenu: 0.9, musicRun: 0.34, musicOverdrive: 0.42 };
+const MASTER_GAIN = 0.65;
+const MUSIC_FADE_SEC = 0.15;
+const MUSIC_DUCK_LEVEL = 0.4;
+// Volleys fire several hazards within a few ticks; one sound per window reads as one volley.
+const HAZARD_CUE_GAP_SEC = 0.12;
 
 export interface AudioNodeLike {
   connect(destination: AudioNodeLike): void;
@@ -42,7 +56,7 @@ export interface OscillatorLike extends AudioNodeLike {
 }
 
 export interface GainLike extends AudioNodeLike {
-  gain: { value: number } & AudioParamLike;
+  gain: { value: number; setTargetAtTime(target: number, startTime: number, timeConstant: number): void } & AudioParamLike;
 }
 
 export interface BufferSourceLike extends AudioNodeLike {
@@ -59,6 +73,14 @@ export interface FilterLike extends AudioNodeLike {
   frequency: AudioParamLike;
 }
 
+export interface CompressorLike extends AudioNodeLike {
+  threshold: { value: number };
+  knee: { value: number };
+  ratio: { value: number };
+  attack: { value: number };
+  release: { value: number };
+}
+
 export interface AudioContextLike {
   currentTime: number;
   state: string;
@@ -71,6 +93,7 @@ export interface AudioContextLike {
   createGain(): GainLike;
   createBufferSource(): BufferSourceLike;
   createBiquadFilter(): FilterLike;
+  createDynamicsCompressor(): CompressorLike;
   createBuffer(channels: number, length: number, sampleRate: number): { getChannelData(ch: number): Float32Array };
   decodeAudioData?(audioData: ArrayBuffer): Promise<unknown>;
 }
@@ -105,11 +128,15 @@ export interface AudioSynth {
   playHit(): void;
   playClear(): void;
   playIntroThump(): void;
+  playTelegraph(): void;
+  playBeamFire(): void;
+  playRingFire(): void;
+  playClick(): void;
   playDirectorCue(classifierId?: string): void;
   playOverdriveCue(): void;
   playVictoryChord(): void;
   playShieldsDown(): void;
-  updateAmbient(runTimeMs: number, isPlaying: boolean): void;
+  setMusic(track: MusicKey | null): void;
   setPaused(paused: boolean): void;
   activeVoiceCount(): number;
   loadedSampleCount(): number;
@@ -174,10 +201,11 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
   const sampleBasePath = deps.audioBasePath ?? defaultAudioBasePath();
   const sampleLoader = deps.loadSample ?? defaultLoadSample;
   let preloadStarted = false;
-  let ambientNode: {
-    filter: FilterLike;
-    stop: () => void;
-  } | null = null;
+  let output: AudioNodeLike | null = null;
+  let musicBus: GainLike | null = null;
+  let wantedMusic: MusicKey | null = null;
+  let music: { key: MusicKey; src: BufferSourceLike; gain: GainLike } | null = null;
+  const lastHazardCueAt = new Map<SfxKey, number>();
   let activeVoiceLine: {
     src: BufferSourceLike;
     stop: () => void;
@@ -250,7 +278,7 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
     gain.gain.exponentialRampToValueAtTime(0.0001, t1);
 
     osc.connect(gain);
-    gain.connect(audio.destination);
+    gain.connect(output ?? audio.destination);
 
     const voice: ActiveVoice = {
       stop: () => {
@@ -289,6 +317,9 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
           const decoded = await targetCtx.decodeAudioData(data);
           if (decoded && ctx === targetCtx) {
             sampleBuffers.set(key, decoded);
+            if (key === wantedMusic) {
+              syncMusic();
+            }
           }
         } catch {
           // Offline/decode failure safely falls back to procedural Web Audio tones
@@ -318,7 +349,7 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
     }
     gain.gain.setValueAtTime(Math.max(0.0001, gainLevel), t0);
     src.connect(gain);
-    gain.connect(audio.destination);
+    gain.connect(output ?? audio.destination);
 
     const voice: ActiveVoice = {
       stop: () => src.stop(),
@@ -337,16 +368,53 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
     return true;
   };
 
-  const stopAmbient = () => {
-    if (!ambientNode) {
+  const syncMusic = () => {
+    if (!ctx || !musicBus || music?.key === wantedMusic) {
       return;
     }
-    try {
-      ambientNode.stop();
-    } catch {
-      // Ignore already stopped ambient source
+    const t0 = ctx.currentTime;
+    if (music) {
+      music.gain.gain.setTargetAtTime(0, t0, MUSIC_FADE_SEC);
+      music.src.stop(t0 + MUSIC_FADE_SEC * 6);
+      music = null;
     }
-    ambientNode = null;
+    const buffer = wantedMusic && sampleBuffers.get(wantedMusic);
+    if (!wantedMusic || !buffer) {
+      return;
+    }
+    const src = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    src.buffer = buffer;
+    src.loop = true;
+    if (wantedMusic === 'musicMenu') {
+      gain.gain.setValueAtTime(0, t0);
+      gain.gain.setTargetAtTime(MUSIC_GAIN[wantedMusic], t0, 0.8);
+    } else {
+      gain.gain.setValueAtTime(MUSIC_GAIN[wantedMusic], t0);
+    }
+    src.connect(gain);
+    gain.connect(musicBus);
+    src.onended = () => {
+      src.disconnect();
+      gain.disconnect();
+    };
+    music = { key: wantedMusic, src, gain };
+    src.start(t0);
+  };
+
+  const applyMusicLevel = (level: number, timeConstantSec: number) => {
+    if (ctx && musicBus) {
+      musicBus.gain.setTargetAtTime(muted ? 0 : level, ctx.currentTime, timeConstantSec);
+    }
+  };
+
+  // Warnings and shots have no procedural fallback: a missing file stays silent instead of beeping.
+  const playHazardCue = (key: SfxKey, gainLevel: number) => {
+    if (!ctx || ctx.currentTime - (lastHazardCueAt.get(key) ?? -Infinity) < HAZARD_CUE_GAP_SEC) {
+      return;
+    }
+    lastHazardCueAt.set(key, ctx.currentTime);
+    playSample(key, gainLevel, 0.95 + Math.random() * 0.1);
   };
 
   const stopVoiceLine = () => {
@@ -382,8 +450,9 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
     const gain = audio.createGain();
     src.buffer = buffer;
     gain.gain.setValueAtTime(priority === 'state' ? 0.56 : 0.48, t0);
+    applyMusicLevel(MUSIC_DUCK_LEVEL, 0.04);
     src.connect(gain);
-    gain.connect(audio.destination);
+    gain.connect(output ?? audio.destination);
     const cleanup = () => {
       try {
         src.disconnect();
@@ -395,6 +464,7 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
     src.onended = () => {
       if (activeVoiceLine?.src === src) {
         activeVoiceLine = null;
+        applyMusicLevel(1, 0.2);
       }
       cleanup();
     };
@@ -420,6 +490,22 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
     unlock() {
       if (!ctx) {
         ctx = deps.createContext ? deps.createContext() : defaultCreateContext();
+        if (ctx) {
+          const limiter = ctx.createDynamicsCompressor();
+          limiter.threshold.value = -6;
+          limiter.knee.value = 0;
+          limiter.ratio.value = 20;
+          limiter.attack.value = 0.002;
+          limiter.release.value = 0.15;
+          limiter.connect(ctx.destination);
+          const master = ctx.createGain();
+          master.gain.value = MASTER_GAIN;
+          master.connect(limiter);
+          output = master;
+          musicBus = ctx.createGain();
+          musicBus.gain.value = muted ? 0 : 1;
+          musicBus.connect(master);
+        }
       }
       if (ctx && ctx.state === 'suspended' && !paused) {
         ctx.resume().catch(() => {});
@@ -434,9 +520,9 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
     setMuted(nextMuted: boolean) {
       muted = nextMuted;
       if (muted) {
-        stopAmbient();
         stopVoiceLine();
       }
+      applyMusicLevel(1, 0.03);
       try {
         storage?.setItem(MUTE_STORAGE_KEY, nextMuted ? 'true' : 'false');
       } catch {
@@ -447,7 +533,8 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
     getPulseBpm,
 
     schedulePulse(runTimeMs: number, isPlaying: boolean) {
-      if (!isPlaying || muted || paused) {
+      // The procedural pulse only covers for a run track that has not loaded.
+      if (!isPlaying || muted || paused || music) {
         nextPulseTime = 0;
         return;
       }
@@ -510,7 +597,7 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
 
       src.connect(filter);
       filter.connect(gain);
-      gain.connect(audio.destination);
+      gain.connect(output ?? audio.destination);
 
       const voice: ActiveVoice = {
         stop: () => src.stop(),
@@ -567,6 +654,22 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
       playTone('triangle', 220, 440, 0.18, 0.06, 0.12);
     },
 
+    playTelegraph() {
+      playHazardCue('telegraph', 0.5);
+    },
+
+    playBeamFire() {
+      playHazardCue('beamFire', 0.34);
+    },
+
+    playRingFire() {
+      playHazardCue('ringFire', 0.42);
+    },
+
+    playClick() {
+      playSample('uiClick', 0.4);
+    },
+
     playDirectorCue(classifierId?: string) {
       const pitchByClassifier: Record<string, number> = {
         CENTER_HUGGER: 0.94,
@@ -591,7 +694,7 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
     },
 
     playOverdriveCue() {
-      if (!playSample('overdriveRise', 0.50, 1.0)) {
+      if (!playSample('overdriveHit', 0.50, 1.0)) {
         playTone('triangle', 220, 440, 0.28, 0.08, 0);
         playTone('sine', 330, 660, 0.34, 0.07, 0.06);
       }
@@ -616,54 +719,16 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
       playVoiceLine('voiceShieldsDown', 'state');
     },
 
-    updateAmbient(runTimeMs: number, isPlaying: boolean) {
-      if (!isPlaying || muted || paused) {
-        stopAmbient();
-        return;
-      }
-      const audio = ensureContext();
-      if (!audio) {
-        return;
-      }
-      const frac = Math.max(0, Math.min(1, runTimeMs / 60_000));
-      const cutoffHz = 280 + frac * 1070;
-      if (ambientNode) {
-        ambientNode.filter.frequency.setValueAtTime(cutoffHz, audio.currentTime);
-        return;
-      }
-      const buffer = sampleBuffers.get('ambientBed');
-      if (!buffer) {
-        return;
-      }
-      const t0 = audio.currentTime;
-      const src = audio.createBufferSource();
-      const filter = audio.createBiquadFilter();
-      const gain = audio.createGain();
-      src.buffer = buffer;
-      src.loop = true;
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(cutoffHz, t0);
-      gain.gain.setValueAtTime(0.16, t0);
-      src.connect(filter);
-      filter.connect(gain);
-      gain.connect(audio.destination);
-      ambientNode = {
-        filter,
-        stop: () => {
-          src.stop();
-          src.disconnect();
-          filter.disconnect();
-          gain.disconnect();
-        },
-      };
-      src.start(t0);
+    setMusic(track: MusicKey | null) {
+      wantedMusic = track;
+      syncMusic();
     },
 
     setPaused(nextPaused: boolean) {
       paused = nextPaused;
       if (paused) {
-        stopAmbient();
         stopVoiceLine();
+        applyMusicLevel(1, 0.2);
       }
       if (!ctx) {
         return;
@@ -684,8 +749,12 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
     },
 
     dispose() {
-      stopAmbient();
       stopVoiceLine();
+      music?.src.stop();
+      music = null;
+      musicBus = null;
+      output = null;
+      lastHazardCueAt.clear();
       lastDirectorVoiceAt = -Infinity;
       sampleBuffers.clear();
       preloadStarted = false;
