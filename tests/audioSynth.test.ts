@@ -283,6 +283,28 @@ describe('Web Audio AudioSynth', () => {
     synth.dispose();
   });
 
+  it('downloads before unlock and starts the overdrive track on a beat of the run track', async () => {
+    const ctx = new FakeAudioContext();
+    const loadSample = vi.fn(async (url: string) => new TextEncoder().encode(url).buffer);
+    const synth = audioModule.createAudioSynth({createContext: () => ctx, storage: new MemoryStorage(), loadSample});
+    synth.prefetch();
+    expect(loadSample).toHaveBeenCalledTimes(23);
+    synth.unlock();
+    synth.schedulePulse(0, true);
+    expect(ctx.oscillators).toHaveLength(0); // no stand-in pulse while the music is still loading
+    await vi.waitFor(() => expect(synth.loadedSampleCount()).toBe(23));
+    expect(loadSample).toHaveBeenCalledTimes(23);
+
+    const start = vi.spyOn(FakeBufferSource.prototype, 'start');
+    synth.setMusic('musicRun');
+    expect(start).toHaveBeenLastCalledWith(1);
+    ctx.currentTime = 5; // 8.53 beats in at 128 BPM, so the next beat is the 9th
+    synth.setMusic('musicOverdrive');
+    expect(start).toHaveBeenLastCalledWith(1 + 9 * (60 / 128));
+    start.mockRestore();
+    synth.dispose();
+  });
+
   it('plays one sound per volley for hazard cues', async () => {
     const ctx = new FakeAudioContext();
     const synth = audioModule.createAudioSynth({

@@ -216,6 +216,7 @@ export default function App() {
     if (route !== 'game') {
       return;
     }
+    audioRef.current?.prefetch();
     const unlock = () => audioRef.current?.unlock();
     const onClick = (event: MouseEvent) => {
       if (event.target instanceof Element && event.target.closest('button, input')) {

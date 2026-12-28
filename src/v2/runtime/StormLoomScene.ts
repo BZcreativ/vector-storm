@@ -316,6 +316,16 @@ export function createStormLoomScene(
   applyArenaShape('square');
   applyQuality(initialQuality);
 
+  // three.js draws see-through double-sided meshes twice and re-validates their shaders every frame.
+  // Only the glass rails (physical material) need that: drawn once, their back faces show through as dashes.
+  scene.traverse(object => {
+    if (object instanceof THREE.Mesh) {
+      for (const mat of [object.material].flat() as THREE.Material[]) {
+        mat.forceSinglePass = !(mat instanceof THREE.MeshPhysicalMaterial);
+      }
+    }
+  });
+
   // Pre-compile all shaders & meshes upfront to avoid Overdrive peak hitches
   renderer.compile(scene, camera);
 

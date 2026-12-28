@@ -33,6 +33,7 @@ export type MusicKey = 'musicMenu' | 'musicRun' | 'musicOverdrive';
 const MUSIC_GAIN: Record<MusicKey, number> = { musicMenu: 0.9, musicRun: 0.34, musicOverdrive: 0.42 };
 const MASTER_GAIN = 0.65;
 const MUSIC_FADE_SEC = 0.15;
+const BEAT_SEC = 60 / 128; // music-run and music-overdrive are both 128 BPM
 const MUSIC_DUCK_LEVEL = 0.4;
 // Volleys fire several hazards within a few ticks; one sound per window reads as one volley.
 const HAZARD_CUE_GAP_SEC = 0.12;
@@ -116,6 +117,7 @@ interface ActiveVoice {
 }
 
 export interface AudioSynth {
+  prefetch(): void;
   unlock(): void;
   isMuted(): boolean;
   setMuted(muted: boolean): void;
@@ -201,10 +203,11 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
   const sampleBasePath = deps.audioBasePath ?? defaultAudioBasePath();
   const sampleLoader = deps.loadSample ?? defaultLoadSample;
   let preloadStarted = false;
+  const sampleData = new Map<SfxKey, Promise<ArrayBuffer | null>>();
   let output: AudioNodeLike | null = null;
   let musicBus: GainLike | null = null;
   let wantedMusic: MusicKey | null = null;
-  let music: { key: MusicKey; src: BufferSourceLike; gain: GainLike } | null = null;
+  let music: { key: MusicKey; src: BufferSourceLike; gain: GainLike; startedAt: number } | null = null;
   const lastHazardCueAt = new Map<SfxKey, number>();
   let activeVoiceLine: {
     src: BufferSourceLike;
@@ -299,18 +302,26 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
     osc.stop(t1);
   };
 
+  // Downloading needs no user input, so it can finish while the title screen is up; only decoding waits for unlock.
+  const fetchSample = (key: SfxKey): Promise<ArrayBuffer | null> => {
+    let data = sampleData.get(key);
+    if (!data) {
+      data = sampleLoader(`${sampleBasePath}${SFX_FILES[key]}`);
+      sampleData.set(key, data);
+    }
+    return data;
+  };
+
   const preloadSamples = () => {
     if (preloadStarted || !ctx || typeof ctx.decodeAudioData !== 'function') {
       return;
     }
     preloadStarted = true;
     const targetCtx = ctx;
-    const entries = Object.entries(SFX_FILES) as [SfxKey, string][];
-    for (const [key, filename] of entries) {
-      const url = `${sampleBasePath}${filename}`;
+    for (const key of Object.keys(SFX_FILES) as SfxKey[]) {
       void (async () => {
         try {
-          const data = await sampleLoader(url);
+          const data = await fetchSample(key);
           if (!data || !targetCtx.decodeAudioData || ctx !== targetCtx) {
             return;
           }
@@ -323,6 +334,8 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
           }
         } catch {
           // Offline/decode failure safely falls back to procedural Web Audio tones
+        } finally {
+          sampleData.delete(key);
         }
       })();
     }
@@ -372,8 +385,11 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
     if (!ctx || !musicBus || music?.key === wantedMusic) {
       return;
     }
-    const t0 = ctx.currentTime;
+    let t0 = ctx.currentTime;
     if (music) {
+      if (music.key === 'musicRun' && wantedMusic === 'musicOverdrive') {
+        t0 += BEAT_SEC - ((t0 - music.startedAt) % BEAT_SEC);
+      }
       music.gain.gain.setTargetAtTime(0, t0, MUSIC_FADE_SEC);
       music.src.stop(t0 + MUSIC_FADE_SEC * 6);
       music = null;
@@ -398,7 +414,7 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
       src.disconnect();
       gain.disconnect();
     };
-    music = { key: wantedMusic, src, gain };
+    music = { key: wantedMusic, src, gain, startedAt: t0 };
     src.start(t0);
   };
 
@@ -487,6 +503,10 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
   };
 
   return {
+    prefetch() {
+      (Object.keys(SFX_FILES) as SfxKey[]).forEach(key => void fetchSample(key).catch(() => {}));
+    },
+
     unlock() {
       if (!ctx) {
         ctx = deps.createContext ? deps.createContext() : defaultCreateContext();
@@ -533,8 +553,8 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
     getPulseBpm,
 
     schedulePulse(runTimeMs: number, isPlaying: boolean) {
-      // The procedural pulse only covers for a run track that has not loaded.
-      if (!isPlaying || muted || paused || music) {
+      // The procedural pulse only covers for a run track that failed to load, not one still on its way.
+      if (!isPlaying || muted || paused || music || sampleData.has('musicRun')) {
         nextPulseTime = 0;
         return;
       }
@@ -567,7 +587,7 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
     },
 
     playDash() {
-      if (playSample('dash', 0.46, 1.0)) {
+      if (playSample('dash', 0.46, 0.96 + Math.random() * 0.08)) {
         return;
       }
       if (muted || paused) {
@@ -655,7 +675,7 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
     },
 
     playTelegraph() {
-      playHazardCue('telegraph', 0.5);
+      playHazardCue('telegraph', 0.8);
     },
 
     playBeamFire() {
@@ -757,6 +777,7 @@ export function createAudioSynth(deps: AudioSynthDeps = {}): AudioSynth {
       lastHazardCueAt.clear();
       lastDirectorVoiceAt = -Infinity;
       sampleBuffers.clear();
+      sampleData.clear();
       preloadStarted = false;
       while (activeVoices.length > 0) {
         const v = activeVoices.pop();
