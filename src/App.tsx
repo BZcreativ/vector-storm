@@ -515,7 +515,8 @@ export default function App() {
       onToggleQuality={
         rendererMode === '3d' ? () => setQualityMode(q => (q === 'full' ? 'perf' : 'full')) : undefined
       }
-      onSwitchTo2D={rendererMode === '3d' ? () => setRendererMode('2d') : undefined}
+      is3D={rendererMode === '3d'}
+      onSwitchRenderer={() => setRendererMode(m => (m === '3d' ? '2d' : '3d'))}
     />
   );
 

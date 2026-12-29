@@ -24,7 +24,8 @@ interface TitleScreenProps {
   personalBest?: PersonalBestRecord;
   qualityMode?: QualityMode;
   onToggleQuality?: () => void;
-  onSwitchTo2D?: () => void;
+  is3D?: boolean;
+  onSwitchRenderer?: () => void;
 }
 
 const CONTROL =
@@ -63,7 +64,8 @@ export function TitleScreen({
   personalBest,
   qualityMode,
   onToggleQuality,
-  onSwitchTo2D,
+  is3D,
+  onSwitchRenderer,
 }: TitleScreenProps) {
   const leader = topScores[0];
 
@@ -123,50 +125,52 @@ export function TitleScreen({
         )}
       </dl>
 
-      <details className="group relative mt-8">
-        <summary className={`${CONTROL} flex w-fit cursor-pointer list-none items-center`}>
-          <span className="group-open:hidden">Settings</span>
-          <span className="hidden group-open:inline">Close settings</span>
-        </summary>
-        <div className="absolute bottom-full left-0 z-10 mb-3 grid lg:bottom-0 lg:left-full lg:mb-0 lg:ml-4 w-[min(36rem,calc(100vw-3rem))] gap-3 border border-storm-violet/50 bg-storm-ink p-5 sm:grid-cols-2">
-          <Toggle label="Sound" on={!muted} onToggle={onToggleMute} />
-          <Toggle label="Reduced flash" on={reducedFlash} onToggle={onToggleReducedFlash} />
-          {!kiosk && <Toggle label="Mouse steering" on={mouseFollow} onToggle={onToggleMouseFollow} />}
-          {onToggleQuality && (
-            <Toggle label="Full 3D quality" on={qualityMode === 'full'} onToggle={onToggleQuality} />
-          )}
-          {!kiosk && (
-            <label className="flex flex-col gap-1 text-base text-storm-violet">
-              Wave
-              <select
-                name="wave"
-                value={selectedProfileId}
-                onChange={e => onSelectProfile(e.target.value)}
-                className={CONTROL}
-              >
-                {profiles.map(p => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {!kiosk && onOpenLeaderboardWindow && (
-            <button type="button" onClick={onOpenLeaderboardWindow} className={`${CONTROL} text-left`}>
-              Second-screen scores
-            </button>
-          )}
-          {!kiosk && onSwitchTo2D && (
-            <button type="button" onClick={onSwitchTo2D} className={`${CONTROL} text-left`}>
-              Play the 2D version
-            </button>
-          )}
-          <p className="text-base text-storm-paper/80 sm:col-span-2">
-            Pause with Esc or P, restart with R, mute with M. Runs fully offline.
-          </p>
-        </div>
-      </details>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <details className="group relative">
+          <summary className={`${CONTROL} flex w-fit cursor-pointer list-none items-center`}>
+            <span className="group-open:hidden">Settings</span>
+            <span className="hidden group-open:inline">Close settings</span>
+          </summary>
+          <div className="absolute bottom-full left-0 z-10 mb-3 grid lg:bottom-0 lg:left-full lg:mb-0 lg:ml-4 w-[min(36rem,calc(100vw-3rem))] gap-3 border border-storm-violet/50 bg-storm-ink p-5 sm:grid-cols-2">
+            <Toggle label="Sound" on={!muted} onToggle={onToggleMute} />
+            <Toggle label="Reduced flash" on={reducedFlash} onToggle={onToggleReducedFlash} />
+            {!kiosk && <Toggle label="Mouse steering" on={mouseFollow} onToggle={onToggleMouseFollow} />}
+            {onToggleQuality && (
+              <Toggle label="Full 3D quality" on={qualityMode === 'full'} onToggle={onToggleQuality} />
+            )}
+            {!kiosk && (
+              <label className="flex flex-col gap-1 text-base text-storm-violet">
+                Wave
+                <select
+                  name="wave"
+                  value={selectedProfileId}
+                  onChange={e => onSelectProfile(e.target.value)}
+                  className={CONTROL}
+                >
+                  {profiles.map(p => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {!kiosk && onSwitchRenderer && (
+              <button type="button" onClick={onSwitchRenderer} className={`${CONTROL} text-left`}>
+                {is3D ? 'Play the 2D version' : 'Play the 3D version'}
+              </button>
+            )}
+            <p className="text-base text-storm-paper/80 sm:col-span-2">
+              Pause with Esc or P, restart with R, mute with M. Runs fully offline.
+            </p>
+          </div>
+        </details>
+        {!kiosk && onOpenLeaderboardWindow && (
+          <button type="button" onClick={onOpenLeaderboardWindow} className={CONTROL}>
+            Leaderboard
+          </button>
+        )}
+      </div>
     </section>
   );
 }
