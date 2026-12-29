@@ -24,7 +24,7 @@ VECTOR STORM is a 3D arcade game made for a Cloud9 event booth. A visitor walks 
 - **Comfort options.** Reduced flash, mute, mouse steering and a lighter 3D mode are one click away.
 - **Six arenas** give returning players something new.
 
-We measured 60+ FPS at 1920x1080 on integrated Intel graphics.
+About 108 FPS on an RTX 4070 laptop. On integrated Intel graphics, about 55 FPS at full quality and 64 in performance mode.
 
 The Director is adaptive rule-based AI. It is not machine learning, and nothing about the player leaves the machine.
 
