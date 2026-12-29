@@ -217,7 +217,7 @@ export function PrecisionHud({
       {/* Attract Mode Banner */}
       {hud.isAttract && (
         <div className="absolute bottom-8 left-1/2 -translate-x-1/2 border border-[#D4F36A]/55 bg-[#11151B]/90 px-5 py-2 text-xs font-bold tracking-[0.22em] text-[#D4F36A]">
-          ATTRACT DEMO — MOVE ANY KEY OR CLICK TO PLAY
+          ATTRACT DEMO — PRESS ANY KEY OR CLICK TO PLAY
         </div>
       )}
     </div>

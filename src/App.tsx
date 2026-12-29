@@ -407,9 +407,8 @@ export default function App() {
 
       const action = resolveGlobalKeyAction(event.key, sessionRef.current, simulationRef.current);
       if (action === 'EXIT_ATTRACT') {
-        wasAttractRunRef.current = false;
-        returnToTitle(sessionRef.current, simulationRef.current);
-        setGameState('TITLE');
+        event.preventDefault();
+        launchRun(false);
         return;
       }
       if (action === 'START_RUN') {
@@ -576,9 +575,7 @@ export default function App() {
           onUserActivity={() => {
             audioRef.current?.unlock();
             if (simulationRef.current.state === 'ATTRACT') {
-              wasAttractRunRef.current = false;
-              returnToTitle(sessionRef.current, simulationRef.current);
-              setGameState('TITLE');
+              launchRun(false);
             }
           }}
           onPlayerInputInRun={() => markSessionRunInput(sessionRef.current)}
@@ -746,9 +743,7 @@ export default function App() {
                 onUserActivity={() => {
                   audioRef.current?.unlock();
                   if (simulationRef.current.state === 'ATTRACT') {
-                    wasAttractRunRef.current = false;
-                    returnToTitle(sessionRef.current, simulationRef.current);
-                    setGameState('TITLE');
+                    launchRun(false);
                   }
                 }}
                 onPlayerInputInRun={() => markSessionRunInput(sessionRef.current)}
