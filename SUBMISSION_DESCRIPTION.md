@@ -14,7 +14,7 @@ VECTOR STORM is a 3D arcade game made for a Cloud9 event booth. A visitor walks 
 - **Risk pays.** Pass close to a beam, or dash straight through it, and your score multiplier climbs.
 - **The Director answers you.** It maps where you spend your time and spots four habits: camping in corners, hugging the center, skirting the edge and overusing dash. The map lights up on the arena floor, the Director names your habit, then sends a pattern made to break it.
 - **It stays fair.** Each pattern is checked for an escape route before it can appear.
-- **Every run teaches something.** The results screen gives one Storm grade from S to D, shows how many milliseconds early you left the beams, and offers one tip for the next run.
+- **It trains a real skill.** Players practise reading a threat early and moving before it lands. The results screen gives one Storm grade from S to D, shows how many milliseconds early you left the beams, and offers one tip for the next run.
 
 ### Made for a booth
 
