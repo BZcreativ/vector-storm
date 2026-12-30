@@ -1,13 +1,13 @@
-import { useEffect, useRef } from 'react';
-import { createBotState, resetBotState, stepBot } from '../engine/Bot';
-import { stepSimulation, type InputFrame, type Simulation } from '../engine/Simulation';
-import { computeArenaViewport, screenToWorld, type ArenaViewport } from '../render/Coordinates';
-import { renderFrame } from '../render/Renderer';
-import type { PerfMonitor } from '../utils/perfMonitor';
-import type { HudSnapshot } from './AiBrainHud';
+import {type RefObject, useEffect, useRef} from 'react';
+import {createBotState, resetBotState, stepBot} from '../engine/Bot';
+import {type InputFrame, type Simulation, stepSimulation} from '../engine/Simulation';
+import {type ArenaViewport, computeArenaViewport, screenToWorld} from '../render/Coordinates';
+import {renderFrame} from '../render/Renderer';
+import type {PerfMonitor} from '../utils/perfMonitor';
+import type {HudSnapshot} from './AiBrainHud';
 
 interface ArenaCanvasProps {
-  simulationRef: React.MutableRefObject<Simulation>;
+  simulationRef: RefObject<Simulation>;
   mouseFollow: boolean;
   reducedFlash: boolean;
   pausedByOverlay?: boolean;
@@ -119,7 +119,7 @@ export function ArenaCanvas({
       const code = event.code;
       keysRef.current.add(code);
       if (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight') {
-        dashQueuedRef.current = true;
+        dashQueuedRef.current = simulationRef.current.state !== 'PAUSED';
       }
       if (
         code === 'KeyW' ||
@@ -207,6 +207,9 @@ export function ArenaCanvas({
         resetBotState(botRef.current);
       }
       prevSimState = sim.state;
+      if (sim.state === 'PAUSED') {
+        dashQueuedRef.current = false;
+      }
 
       if (!propsRef.current.pausedByOverlay && (sim.state === 'PLAYING' || sim.state === 'OUTRO' || sim.state === 'ATTRACT')) {
         accumulator += elapsedSec;

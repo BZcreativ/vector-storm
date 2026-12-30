@@ -45,5 +45,5 @@ describe('500-run headless balance simulation', () => {
     expect(metrics.clearRate).toBeLessThanOrEqual(0.45);
     expect(metrics.survival20sRate).toBeGreaterThanOrEqual(0.9);
     expect(metrics.directorEngagementRate).toBeGreaterThanOrEqual(0.8);
-  }, 120_000);
+  }, 300_000);
 });

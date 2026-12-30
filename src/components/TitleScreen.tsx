@@ -1,6 +1,9 @@
-import type { WaveProfile } from '../engine/WaveSchema';
-import type { ScoreRecord } from '../utils/leaderboardStore';
-import { Leaderboard } from './Leaderboard';
+import type {ArenaShapeId} from '../engine/ArenaShape';
+import {ArenaPicker} from './ArenaPicker';
+import type {WaveProfile} from '../engine/WaveSchema';
+import type {QualityMode} from '../v2/runtime/v2Flags';
+import type {ScoreRecord} from '../utils/leaderboardStore';
+import type {PersonalBestRecord} from '../utils/personalBestStore';
 
 interface TitleScreenProps {
   kiosk: boolean;
@@ -8,6 +11,7 @@ interface TitleScreenProps {
   mouseFollow: boolean;
   reducedFlash: boolean;
   selectedProfileId: string;
+  selectedArenaShape?: ArenaShapeId;
   profiles: readonly WaveProfile[];
   topScores: readonly ScoreRecord[];
   onPlay: () => void;
@@ -15,7 +19,30 @@ interface TitleScreenProps {
   onToggleMute: () => void;
   onToggleReducedFlash: () => void;
   onSelectProfile: (id: string) => void;
+  onSelectArenaShape?: (shape: ArenaShapeId) => void;
   onOpenLeaderboardWindow?: () => void;
+  personalBest?: PersonalBestRecord;
+  qualityMode?: QualityMode;
+  onToggleQuality?: () => void;
+  is3D?: boolean;
+  onSwitchRenderer?: () => void;
+}
+
+const CONTROL =
+  'min-h-11 border border-storm-violet/50 bg-storm-ink px-4 text-base text-storm-paper hover:border-storm-paper';
+
+function Toggle({label, on, onToggle}: {label: string; on: boolean; onToggle: () => void}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={on}
+      className={`${CONTROL} flex items-center justify-between gap-4`}
+    >
+      <span>{label}</span>
+      <strong className={on ? 'text-storm-lime' : 'text-storm-violet'}>{on ? 'On' : 'Off'}</strong>
+    </button>
+  );
 }
 
 export function TitleScreen({
@@ -24,6 +51,7 @@ export function TitleScreen({
   mouseFollow,
   reducedFlash,
   selectedProfileId,
+  selectedArenaShape = 'square',
   profiles,
   topScores,
   onPlay,
@@ -31,120 +59,118 @@ export function TitleScreen({
   onToggleMute,
   onToggleReducedFlash,
   onSelectProfile,
+  onSelectArenaShape,
   onOpenLeaderboardWindow,
+  personalBest,
+  qualityMode,
+  onToggleQuality,
+  is3D,
+  onSwitchRenderer,
 }: TitleScreenProps) {
+  const leader = topScores[0];
+
   return (
     <section
       aria-label="Vector Storm Title"
-      className="mx-auto grid w-full max-w-5xl gap-6 lg:grid-cols-[1.2fr_0.9fr]"
+      className="flex w-full max-w-2xl flex-col items-start text-storm-paper tabular-nums"
     >
-      <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#0A1226]/95 p-7 shadow-2xl">
-        <div>
-          <p className="font-mono text-xs font-semibold uppercase tracking-[0.28em] text-cyan-400">
-            60-Second Neon Survival Arcade
-          </p>
-          <h1 className="mt-2 text-5xl font-black tracking-[0.18em] text-white sm:text-6xl">
-            VECTOR STORM
-          </h1>
-          <p className="mt-4 max-w-xl text-sm leading-relaxed text-slate-300">
-            Survive 60 seconds while an Adaptive AI Director profiles your movement habits and
-            answers them live. Graze hazards for Clutch multipliers and dash cleanly through beams.
-          </p>
+      <h1 className="type-wide text-6xl sm:text-7xl xl:text-8xl 2xl:text-9xl">
+        VECTOR
+        <br />
+        STORM
+      </h1>
+      <p className="mt-6 max-w-md text-xl font-medium leading-snug sm:text-2xl">
+        Survive 60 seconds against an AI Director that learns your moves.
+      </p>
 
-          <div className="mt-5 rounded-xl border border-cyan-500/30 bg-[#060B19] px-4 py-3 font-mono text-xs text-cyan-200">
-            Move: <strong>WASD / Arrows</strong> · Phase Dash: <strong>Space / Click</strong> ·
-            Restart: <strong>R</strong> · Mute: <strong>M</strong>
-          </div>
+      <div className="mt-8 flex flex-wrap items-center gap-6">
+        <button
+          type="button"
+          onClick={onPlay}
+          className="type-wide min-h-16 bg-storm-lime px-12 text-3xl text-storm-ink hover:bg-storm-paper"
+        >
+          Play
+        </button>
+        <span className="text-lg text-storm-paper/80">or press Enter</span>
+      </div>
+
+      {!kiosk && onSelectArenaShape && (
+        <div className="mt-6">
+          <ArenaPicker value={selectedArenaShape} onChange={onSelectArenaShape} />
         </div>
+      )}
 
-        <div className="mt-6 flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={onPlay}
-              className="rounded-xl bg-cyan-400 px-8 py-3.5 text-base font-black uppercase tracking-[0.2em] text-slate-950 shadow-lg hover:bg-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-300"
-            >
-              PLAY (ENTER)
-            </button>
-
-            {!kiosk && onOpenLeaderboardWindow && (
-              <button
-                type="button"
-                onClick={onOpenLeaderboardWindow}
-                className="rounded-xl border border-slate-700 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-200 hover:bg-slate-800"
-              >
-                2nd Monitor Leaderboard
-              </button>
-            )}
+      <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-3 text-lg">
+        <div>
+          <dt className="text-base text-storm-violet">Move</dt>
+          <dd className="font-semibold">WASD or arrows</dd>
+        </div>
+        <div>
+          <dt className="text-base text-storm-violet">Dash through beams</dt>
+          <dd className="font-semibold">Space or click</dd>
+        </div>
+        {leader && (
+          <div>
+            <dt className="text-base text-storm-violet">Score to beat today</dt>
+            <dd className="font-semibold">
+              {leader.score.toLocaleString()} by {leader.initials}
+            </dd>
           </div>
+        )}
+        {personalBest && personalBest.totalRuns > 0 && (
+          <div>
+            <dt className="text-base text-storm-violet">Longest run today</dt>
+            <dd className="font-semibold">{Math.floor(personalBest.longestSurvivalMs / 1000)}s</dd>
+          </div>
+        )}
+      </dl>
 
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            {!kiosk && (
-              <button
-                type="button"
-                onClick={onToggleMouseFollow}
-                aria-pressed={mouseFollow}
-                className={`rounded-lg border px-3 py-1.5 font-mono text-xs ${
-                  mouseFollow
-                    ? 'border-cyan-400 bg-cyan-500/15 text-cyan-300'
-                    : 'border-slate-700 bg-[#060B19] text-slate-300'
-                }`}
-              >
-                Mouse Follow: {mouseFollow ? 'ON' : 'OFF'}
-              </button>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <details className="group relative">
+          <summary className={`${CONTROL} flex w-fit cursor-pointer list-none items-center`}>
+            <span className="group-open:hidden">Settings</span>
+            <span className="hidden group-open:inline">Close settings</span>
+          </summary>
+          <div className="absolute bottom-full left-0 z-10 mb-3 grid lg:bottom-0 lg:left-full lg:mb-0 lg:ml-4 w-[min(36rem,calc(100vw-3rem))] gap-3 border border-storm-violet/50 bg-storm-ink p-5 sm:grid-cols-2">
+            <Toggle label="Sound" on={!muted} onToggle={onToggleMute} />
+            <Toggle label="Reduced flash" on={reducedFlash} onToggle={onToggleReducedFlash} />
+            {!kiosk && <Toggle label="Mouse steering" on={mouseFollow} onToggle={onToggleMouseFollow} />}
+            {onToggleQuality && (
+              <Toggle label="Full 3D quality" on={qualityMode === 'full'} onToggle={onToggleQuality} />
             )}
-
-            <button
-              type="button"
-              onClick={onToggleReducedFlash}
-              aria-pressed={reducedFlash}
-              className={`rounded-lg border px-3 py-1.5 font-mono text-xs ${
-                reducedFlash
-                  ? 'border-amber-400 bg-amber-500/15 text-amber-300'
-                  : 'border-slate-700 bg-[#060B19] text-slate-300'
-              }`}
-            >
-              Reduced Flash: {reducedFlash ? 'ON' : 'OFF'}
-            </button>
-
-            <button
-              type="button"
-              onClick={onToggleMute}
-              aria-pressed={muted}
-              className={`rounded-lg border px-3 py-1.5 font-mono text-xs ${
-                muted
-                  ? 'border-pink-400 bg-pink-500/15 text-pink-300'
-                  : 'border-slate-700 bg-[#060B19] text-slate-300'
-              }`}
-            >
-              Audio: {muted ? 'MUTED' : 'ON'}
-            </button>
-
             {!kiosk && (
-              <label className="flex items-center gap-2 rounded-lg border border-slate-700 bg-[#060B19] px-3 py-1.5 font-mono text-xs text-slate-300">
-                <span>Wave:</span>
+              <label className="flex flex-col gap-1 text-base text-storm-violet">
+                Wave
                 <select
+                  name="wave"
                   value={selectedProfileId}
                   onChange={e => onSelectProfile(e.target.value)}
-                  className="bg-transparent text-cyan-300 focus:outline-none"
+                  className={CONTROL}
                 >
                   {profiles.map(p => (
-                    <option key={p.id} value={p.id} className="bg-[#060B19] text-slate-100">
+                    <option key={p.id} value={p.id}>
                       {p.name}
                     </option>
                   ))}
                 </select>
               </label>
             )}
+            {!kiosk && onSwitchRenderer && (
+              <button type="button" onClick={onSwitchRenderer} className={`${CONTROL} text-left`}>
+                {is3D ? 'Play the 2D version' : 'Play the 3D version'}
+              </button>
+            )}
+            <p className="text-base text-storm-paper/80 sm:col-span-2">
+              Pause with Esc or P, restart with R, mute with M. Runs fully offline.
+            </p>
           </div>
-
-          <p className="text-[11px] font-mono text-slate-500">
-            Built for the Sky&apos;s The Limit Hackathon 2026 · 100% Client-Side Offline Arcade
-          </p>
-        </div>
+        </details>
+        {!kiosk && onOpenLeaderboardWindow && (
+          <button type="button" onClick={onOpenLeaderboardWindow} className={CONTROL}>
+            Leaderboard
+          </button>
+        )}
       </div>
-
-      <Leaderboard scores={topScores.slice(0, 5)} title="Today's Top 5" compact />
     </section>
   );
 }

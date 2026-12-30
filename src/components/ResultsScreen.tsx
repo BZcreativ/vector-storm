@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react';
 import { isAllowedInitials } from '../utils/profanityFilter';
 import type { ScoutReport } from '../engine/ScoutReport';
 import type { ScoreRecord } from '../utils/leaderboardStore';
+import { buildCoachingLine, computeRunBadges, computeStormGrade } from '../engine/Coaching';
+import type { RunBadge } from '../engine/Coaching';
+import type { PersonalBestRecord } from '../utils/personalBestStore';
+import type { ArenaShapeId } from '../engine/ArenaShape';
+import { ArenaPicker } from './ArenaPicker';
 
 interface ResultsScreenProps {
   report: ScoutReport;
@@ -13,8 +18,15 @@ interface ResultsScreenProps {
   onSkipInitials: () => void;
   onRetry: () => void;
   onTitle: () => void;
+  coachingLine?: string;
+  badges?: RunBadge[];
+  personalBest?: PersonalBestRecord;
+  selectedArenaShape: ArenaShapeId;
+  onSelectArenaShape?: (shape: ArenaShapeId) => void;
 }
 
+/** Engine labels arrive in capitals; the screen shows them in sentence case. */
+const SENTENCE = 'inline-block lowercase first-letter:uppercase';
 const CHAR_WHEEL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
 export function ResultsScreen({
@@ -27,10 +39,26 @@ export function ResultsScreen({
   onSkipInitials,
   onRetry,
   onTitle,
+  coachingLine,
+  badges = computeRunBadges(report),
+  personalBest,
+  selectedArenaShape,
+  onSelectArenaShape,
 }: ResultsScreenProps) {
   const [slots, setSlots] = useState<[string, string, string]>(['A', 'A', 'A']);
   const [cursor, setCursor] = useState(0);
   const [rejectedMsg, setRejectedMsg] = useState<string | null>(null);
+
+  const trySave = () => {
+    const tag = slots.join('');
+    if (!isAllowedInitials(tag)) {
+      setSlots(['A', 'A', 'A']);
+      setCursor(0);
+      setRejectedMsg('That tag is blocked here. Pick another three characters.');
+      return;
+    }
+    onSaveInitials(tag);
+  };
 
   useEffect(() => {
     setSlots(['A', 'A', 'A']);
@@ -51,14 +79,7 @@ export function ResultsScreen({
       }
       if (event.key === 'Enter') {
         event.preventDefault();
-        const tag = slots.join('');
-        if (!isAllowedInitials(tag)) {
-          setSlots(['A', 'A', 'A']);
-          setCursor(0);
-          setRejectedMsg('Tag blocked by booth filter — pick another 3 characters.');
-          return;
-        }
-        onSaveInitials(tag);
+        trySave();
         return;
       }
       if (event.key === 'Backspace') {
@@ -107,91 +128,78 @@ export function ResultsScreen({
     return () => window.removeEventListener('keydown', handleKey);
   }, [initialsOpen, slots, cursor, onSaveInitials, onSkipInitials]);
 
+  const stats: [string, string][] = [
+    ['Beams grazed', String(report.grazes)],
+    ['Peak clutch', `${report.peakMultiplier.toFixed(2)}x`],
+    ['Dashed through', String(report.phaseThroughs)],
+    ['Closest call', report.closestCallU !== null ? `${report.closestCallU} u` : 'None'],
+    ['Arena covered', `${report.arenaCoveragePct}%`],
+    ['Director moves beaten', `${report.adaptationsSurvived} of ${report.adaptationsTriggered}`],
+  ];
+
   return (
     <section
       aria-label="Scout Report Results"
-      className="mx-auto w-full max-w-4xl rounded-2xl border border-slate-800 bg-[#0A1226]/95 p-6 text-slate-100 shadow-2xl"
+      className="flex w-full items-end justify-between gap-12 text-storm-paper tabular-nums"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-slate-800 pb-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-400">
-            Scout Report
+      <div className="w-full max-w-2xl">
+        <h2
+          className={`text-2xl font-bold ${SENTENCE} ${report.cleared ? 'text-storm-lime' : 'text-storm-paper'}`}
+        >
+          {report.headline}
+        </h2>
+        <div className="mt-3 flex flex-wrap items-end gap-x-8 gap-y-3">
+          <div className="type-wide text-7xl sm:text-8xl xl:text-9xl">{report.score.toLocaleString()}</div>
+          <p className="pb-1 text-xl font-semibold">
+            Number {rank} today
+            <br />
+            <span className="text-storm-lime">Storm grade {computeStormGrade(report)}</span>
           </p>
-          <h2
-            className={`text-3xl font-black tracking-wide ${
-              report.cleared ? 'text-cyan-300' : 'text-amber-400'
-            }`}
-          >
-            {report.headline}
-          </h2>
         </div>
-        <div className="text-right">
-          <div className="font-mono text-4xl font-black text-white">
-            {report.score.toLocaleString()}
-          </div>
-          <div className="text-xs font-mono uppercase tracking-wider text-slate-400">
-            Today&apos;s Rank #{rank}
-          </div>
-        </div>
-      </div>
+        <p className="mt-5 text-xl leading-snug">
+          {report.avgDodgeLeadMs !== null && (
+            <>You left beam lanes {report.avgDodgeLeadMs} ms before they fired. </>
+          )}
+          The Director read you as{' '}
+          <strong className="lowercase text-storm-violet">{report.scoutRead}</strong>.
+        </p>
+        {badges.length > 0 && (
+          <ul aria-label="Run badges" className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-lg font-semibold">
+            {badges.map(badge => (
+              <li
+                key={badge}
+                className={`${SENTENCE} ${badge === 'NEW PERSONAL BEST' ? 'text-storm-lime' : 'text-storm-amber'}`}
+              >
+                {badge}
+              </li>
+            ))}
+          </ul>
+        )}
 
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <div className="rounded-lg border border-slate-800 bg-[#060B19] p-3">
-          <div className="text-[11px] uppercase tracking-wider text-slate-400">Grazes / Peak Clutch</div>
-          <div className="font-mono text-lg font-bold text-cyan-300">
-            {report.grazes} · {report.peakMultiplier.toFixed(2)}x
-          </div>
-        </div>
-        <div className="rounded-lg border border-slate-800 bg-[#060B19] p-3">
-          <div className="text-[11px] uppercase tracking-wider text-slate-400">Phase-Throughs</div>
-          <div className="font-mono text-lg font-bold text-white">{report.phaseThroughs}</div>
-        </div>
-        <div className="rounded-lg border border-slate-800 bg-[#060B19] p-3">
-          <div className="text-[11px] uppercase tracking-wider text-slate-400">Closest Call</div>
-          <div className="font-mono text-lg font-bold text-amber-300">
-            {report.closestCallU !== null ? `${report.closestCallU} u` : '—'}
-          </div>
-        </div>
-        <div className="rounded-lg border border-slate-800 bg-[#060B19] p-3">
-          <div className="text-[11px] uppercase tracking-wider text-slate-400">Avg Dodge Lead</div>
-          <div className="font-mono text-lg font-bold text-white">
-            {report.avgDodgeLeadMs !== null ? `${report.avgDodgeLeadMs} ms` : '—'}
-          </div>
-        </div>
-        <div className="rounded-lg border border-slate-800 bg-[#060B19] p-3">
-          <div className="text-[11px] uppercase tracking-wider text-slate-400">Arena Coverage</div>
-          <div className="font-mono text-lg font-bold text-white">{report.arenaCoveragePct}%</div>
-        </div>
-        <div className="rounded-lg border border-slate-800 bg-[#060B19] p-3">
-          <div className="text-[11px] uppercase tracking-wider text-slate-400">AI Scout Read</div>
-          <div className="font-mono text-sm font-bold text-pink-400">{report.scoutRead}</div>
-          <div className="font-mono text-[11px] text-slate-400">
-            Adaptations Survived: {report.adaptationsSurvived} / {report.adaptationsTriggered}
-          </div>
-        </div>
-      </div>
-
-      {initialsOpen && qualifiesTopTen && (
-        <div className="mt-5 rounded-xl border border-cyan-500/40 bg-cyan-500/10 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-bold uppercase tracking-wider text-cyan-300">
-                Top 10 Today — Enter Initials
-              </h3>
-              <p className="text-xs text-slate-300">
-                Type A–Z / 0–9 or use Arrow keys. Press Enter to save, Esc to skip.
-              </p>
+        <dl className="mt-4 grid grid-cols-2 gap-x-8 gap-y-3 border-y border-storm-violet/30 py-3 sm:grid-cols-3">
+          {stats.map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-base text-storm-violet">{label}</dt>
+              <dd className="text-xl font-semibold">{value}</dd>
             </div>
-            <div className="flex items-center gap-2">
+          ))}
+        </dl>
+
+        {initialsOpen && qualifiesTopTen ? (
+          <div className="mt-6">
+            <h3 className="text-xl font-bold">You made today&apos;s top ten</h3>
+            <p className="mt-1 text-base text-storm-paper/80">
+              Type three letters or numbers, then press Enter. Esc skips.
+            </p>
+            <div className="mt-4 flex items-stretch gap-3">
               {slots.map((ch, idx) => (
                 <button
                   key={idx}
                   type="button"
+                  aria-label={`Initial ${idx + 1}: ${ch}`}
                   onClick={() => setCursor(idx)}
-                  className={`h-12 w-12 rounded-lg border font-mono text-2xl font-black ${
-                    cursor === idx
-                      ? 'border-cyan-300 bg-[#060B19] text-cyan-300 ring-2 ring-cyan-400/50'
-                      : 'border-slate-700 bg-[#060B19] text-white'
+                  className={`type-wide h-20 w-20 border-2 bg-storm-ink text-4xl ${
+                    cursor === idx ? 'border-storm-lime text-storm-lime' : 'border-storm-violet/50'
                   }`}
                 >
                   {ch}
@@ -199,63 +207,74 @@ export function ResultsScreen({
               ))}
               <button
                 type="button"
-                onClick={() => {
-                  const tag = slots.join('');
-                  if (!isAllowedInitials(tag)) {
-                    setSlots(['A', 'A', 'A']);
-                    setCursor(0);
-                    setRejectedMsg('Tag blocked by booth filter — pick another 3 characters.');
-                    return;
-                  }
-                  onSaveInitials(tag);
-                }}
-                className="ml-2 rounded-lg bg-cyan-400 px-4 py-2.5 text-sm font-black text-slate-950 hover:bg-cyan-300"
+                onClick={trySave}
+                className="ml-3 bg-storm-lime px-8 text-2xl font-extrabold text-storm-ink hover:bg-storm-paper"
               >
-                SAVE
+                Save
               </button>
             </div>
+            {rejectedMsg && (
+              <p role="status" className="mt-3 text-base font-semibold text-storm-amber">
+                {rejectedMsg}
+              </p>
+            )}
           </div>
-          {rejectedMsg && <p className="mt-2 text-xs font-semibold text-amber-300">{rejectedMsg}</p>}
-        </div>
-      )}
+        ) : (
+          <>
+            <p className="mt-4 max-w-xl text-2xl font-semibold leading-snug">
+              <span className="block text-base font-normal text-storm-violet">Next run</span>
+              {coachingLine ?? buildCoachingLine(report, null)}
+            </p>
+            <div className="mt-4 flex flex-wrap items-end gap-3 lg:w-max lg:flex-nowrap">
+              <button
+                type="button"
+                onClick={onRetry}
+                className="type-wide min-h-16 bg-storm-lime px-10 text-3xl text-storm-ink hover:bg-storm-paper"
+              >
+                Retry
+              </button>
+              <button
+                type="button"
+                onClick={onTitle}
+                className="min-h-16 whitespace-nowrap border border-storm-violet/50 bg-storm-ink px-6 text-lg font-semibold hover:border-storm-paper"
+              >
+                Main menu
+              </button>
+              {onSelectArenaShape && (
+                <div className="lg:ml-3">
+                  <ArenaPicker value={selectedArenaShape} onChange={onSelectArenaShape} />
+                </div>
+              )}
+              <span className="hidden whitespace-nowrap pb-4 pl-3 text-lg text-storm-paper/80 2xl:inline">
+                or press R
+              </span>
+            </div>
+          </>
+        )}
+      </div>
 
       {topScores.length > 0 && (
-        <div className="mt-5">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
-            Today&apos;s Top Scores
-          </h3>
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-            {topScores.slice(0, 6).map((rec, idx) => (
-              <div
+        <div className="hidden w-72 shrink-0 bg-storm-ink/85 p-5 xl:block">
+          <h3 className="text-lg font-bold">Today&apos;s best</h3>
+          <ol className="mt-2">
+            {topScores.slice(0, 5).map((rec, idx) => (
+              <li
                 key={`${rec.initials}-${rec.timestamp}`}
-                className="flex items-center justify-between rounded-lg border border-slate-800/90 bg-[#060B19] px-3 py-1.5 font-mono text-xs"
+                className="grid grid-cols-[1.5rem_1fr_auto] border-t border-storm-violet/30 py-2 text-lg"
               >
-                <span className="text-slate-300">
-                  #{idx + 1} <strong className="text-cyan-300">{rec.initials}</strong> · {rec.scoutRead}
-                </span>
-                <span className="font-bold text-white">{rec.score.toLocaleString()}</span>
-              </div>
+                <span className="text-storm-violet">{idx + 1}</span>
+                <strong>{rec.initials}</strong>
+                <span>{rec.score.toLocaleString()}</span>
+              </li>
             ))}
-          </div>
+          </ol>
+          {personalBest && personalBest.totalRuns > 0 && (
+            <p className="mt-2 border-t border-storm-violet/30 pt-3 text-base text-storm-paper/80">
+              Longest run today {Math.floor(personalBest.longestSurvivalMs / 1000)}s
+            </p>
+          )}
         </div>
       )}
-
-      <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
-        <button
-          type="button"
-          onClick={onTitle}
-          className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-800"
-        >
-          TITLE
-        </button>
-        <button
-          type="button"
-          onClick={onRetry}
-          className="rounded-lg bg-cyan-400 px-5 py-2 text-sm font-black uppercase tracking-wider text-slate-950 hover:bg-cyan-300"
-        >
-          RETRY (R)
-        </button>
-      </div>
     </section>
   );
 }
