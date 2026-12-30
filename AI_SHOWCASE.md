@@ -1,4 +1,4 @@
-# AI-Powered Workflow Case Study — VECTOR STORM
+# AI-Powered Workflow Case Study: VECTOR STORM
 
 This document records observed engineering tasks, defects caught during verification, and measured test outcomes from building VECTOR STORM.
 
@@ -19,18 +19,18 @@ This document records observed engineering tasks, defects caught during verifica
   2. Switched `findSafePath` to a stay-put fast path plus DFS (`WALK_OFFSETS` / `DASH_OFFSETS`, checking `visited[nextState]` before `pathIsClear`).
   3. Replaced per-tick `PerceivedHazard` object allocations in `Bot.ts` with 64 pre-allocated snapshot slots per ring-buffer entry and 3-horizon (`60/160/280 ms`) trajectory scoring.
   4. Tuned `src/data/waveProfiles.json` Overdrive cadence (`410–470 ms` burst intervals) and added `runBalanceSimulationAsync` yielding between 25-run batches.
-- **Observed 500-run result (`reactionDelayMs = 250`, seed `2026`, re-measured on the current V2 build):**
+- **Observed 500-run result (`reactionDelayMs = 250`, seed `2026`, re-measured on the current build):**
   - `fairnessViolations`: `0`
   - `clearRate`: `0.422` (within target `0.25–0.45`)
   - `survival20sRate`: `1.00` (`>= 0.90`)
   - `directorEngagementRate`: `1.00` (`>= 0.80`)
 
-## 3. V2 3D Spatial Instrument & Multi-IDE JetBrains Workflow (WebStorm MCP + Rider)
+## 3. 3D Spatial Instrument & Multi-IDE JetBrains Workflow (WebStorm MCP + Rider)
 
-- **Controlled Visual Exploration First (`explorations.html`):** Built three fair-comparison procedural Three.js worlds under locked camera, `y = 0` deck, player, hazards, and HUD — **A (Fragmented Field)**, **B (Living Membrane)**, and **C (Spatial Instrument)** — guided by two **Claude Opus 5.5** (`central run claude`) art-direction critiques. All three measured `< 2.7 ms` per frame (`FULL`) and `< 0.55 ms` per frame (`PERF`) at `1440×900` during `100%` escalation.
-- **Disjoint Parallel IDE Execution (`E:\Hackathon\wt-v2-storm-loom`):**
-  - **JetBrains Rider:** Implemented Milestone 3 (`src/utils/personalBestStore.ts`, `src/engine/Coaching.ts`, `TitleScreen.tsx` / `ResultsScreen.tsx` / `Leaderboard.tsx` Spatial Instrument refresh, plus `27` unit tests across `tests/personalBestStore.test.ts` and `tests/coaching.test.ts`) with zero `App.tsx` merge conflicts, executed `Balance Sim 500x` (`exit 0`, `29.18 s`), maintained documentation, and organized changes into 4 semantic JetBrains changelists (`V2-3D-Spatial-Instrument`, `V2-Offline-ElevenLabs-Audio`, `V2-Replay-Coaching-UI`, `V2-Docs-And-IDE-Workflow`).
-  - **JetBrains WebStorm MCP:** Used `webstorm` MCP directly for `analyze_calls` call-hierarchy inspection, `optimize_imports`, `Vitest Suite` runs, and `lint_files` (`0` errors / `0` warnings / `0` weak warnings after extracting `drawDeckGrid`) — catching deprecated `React.MutableRefObject` usage, unused locals, and duplicated deck/vernier/JSX logic across the TypeScript/React/Three.js modules. *(Observation: Rider targets `.sln`/`.csproj` inspections cleanly while WebStorm natively inspects standalone TypeScript/React/Three.js modules.)*
+- **Controlled Visual Exploration First (`explorations.html`):** Built three fair-comparison procedural Three.js worlds under locked camera, `y = 0` deck, player, hazards, and HUD: **A (Fragmented Field)**, **B (Living Membrane)**, and **C (Spatial Instrument)**, guided by two **Claude Opus 5.5** (`central run claude`) art-direction critiques. All three measured `< 2.7 ms` per frame (`FULL`) and `< 0.55 ms` per frame (`PERF`) at `1440×900` during `100%` escalation.
+- **Two IDEs working in parallel on separate files:**
+  - **JetBrains Rider:** Implemented Milestone 3 (`src/utils/personalBestStore.ts`, `src/engine/Coaching.ts`, `TitleScreen.tsx` / `ResultsScreen.tsx` / `Leaderboard.tsx` Spatial Instrument refresh, plus `27` unit tests across `tests/personalBestStore.test.ts` and `tests/coaching.test.ts`) with zero `App.tsx` merge conflicts, executed `Balance Sim 500x` (`exit 0`, `29.18 s`), maintained documentation, and organized changes into 4 JetBrains changelists (3D graphics, offline audio, replay and coaching screens, documentation).
+  - **JetBrains WebStorm MCP:** Used `webstorm` MCP directly for `analyze_calls` call-hierarchy inspection, `optimize_imports`, `Vitest Suite` runs, and `lint_files` (`0` errors / `0` warnings / `0` weak warnings after extracting `drawDeckGrid`), catching deprecated `React.MutableRefObject` usage, unused locals, and duplicated deck/vernier/JSX logic across the TypeScript/React/Three.js modules. *(Observation: Rider targets `.sln`/`.csproj` inspections cleanly while WebStorm natively inspects standalone TypeScript/React/Three.js modules.)*
 - **Six-Colour Translucent Mineral Frame, 6 Playable Geometric Chambers & 23-File Offline Soundscape:** Added a 6-segment translucent crystal shader layer (`MeshPhysicalMaterial` with `transmission: 0`, Beer-Lambert interior absorption, baked `aEdge` bevels, opaque recessed spines, reactive graze/Overdrive bevel pulses, and a 1-draw-call floor spill shader), **6 Playable Geometric Chambers** (`Square`, `Circle`, `Hexagon`, `Triangle`, `Ellipsoid`, `Cone`) sharing `src/engine/ArenaShape.ts` pure clamping + `WaveSpawner.ts` shape-masked `16×16` fairness solver + `src/v2/explorations/arenaChambers.ts` translucent 6-colour 3D geometry (`tests/arenaShapes.test.ts`), and a **23-File Offline ElevenLabs Soundscape + AI Director Voice Pack** (`public/audio/*.mp3`: 3 state-driven music tracks, 13 SFX including separate warning, beam and ring cues, 7 AI Director TTS callouts with 4.5s classifier cooldown and music ducking, a master limiter, and procedural Web Audio fallback).
 - **Clean Integration:** Integrated Milestone 2 (`Choreography.ts`, elevated Mineral Violet AI Director reactions, `y = 0` ink streaks, extended `AudioSynth` cues, procedural front-curb onboarding) alongside Milestone 3 into `App.tsx`, while preserving the `v1.0.0` tag and the `?renderer=2d` runtime fallback.
 

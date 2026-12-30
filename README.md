@@ -1,80 +1,84 @@
-# VECTOR STORM V2 — THE SPATIAL INSTRUMENT
+# VECTOR STORM
 
-**Built for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026 — Category 3 (Event Mini Game)**
+**Survive 60 seconds against an AI Director that learns your moves.**
 
-VECTOR STORM V2 is a 60-second **procedural 3D survival arcade experience** designed for Cloud9 event booths and instant browser play. Players inhabit **THE SPATIAL INSTRUMENT** — an original kinetic sculpture of counter-rotating dark-metal gimbal rings with inlaid light channels, a central Gyroscopic Storm Core, perimeter monolith piers, and tensioned Mineral-Violet energy filaments above a storm backdrop — while facing an **Adaptive Rule-Based AI Director** that reacts live to movement habits, **shows its read of you on the arena floor**, and generates a motivating post-run **Scout Report**.
+**[Play it in your browser](https://bzcreativ.github.io/vector-storm/)** (no install, no sign-up)
 
-## Features
+VECTOR STORM is a 3D arcade game made for esports event booths. A visitor walks up, presses one key and is playing at once. One minute later they have a score, a grade and a reason to try again.
 
-- **Playable 3D Spectacle + Exact `y = 0` Fairness:**
-  - Powered by procedural **Three.js** geometry, six-colour **translucent mineral glass** perimeter rails (`#FF3B30`, `#A855F7`, `#20D6C7`, `#315BFF`) & locked outer Ring 2 segments (`#20E878`, `#FF8A24`) with reactive graze/Overdrive crystal bevel pulses, custom GLSL Fresnel & `fwidth`-antialiased SDF shaders, procedural `PMREMGenerator` studio lighting, and zero external models/HDRIs/textures.
-  - **Six Playable Geometric Chambers (`?arena=square|circle|hexagon|triangle|ellipsoid|cone`):** Selectable live on the Title Screen (`01 Square Loom`, `02 Orbital Ring`, `03 Hex Prism`, `04 Delta Apex`, `05 Ellipsoid Vault`, `06 Vortex Cone`) with shared pure boundary & fairness solver math (`src/engine/ArenaShape.ts`) across both 3D and 2D renderers.
-  - Runs on the same deterministic 60 Hz simulation (`src/engine/*`), `16×16` escape-path fairness solver, and grounded `y = 0` collision footprints as the Canvas 2D renderer (`?renderer=2d` or automatic WebGL fallback). Beams and Pulse Rings are drawn at their true lethal width.
-  - Supports **FULL** (`PCFShadowMap`, instanced vernier tick ladders, translucent Fresnel membrane sails, 12-slot ink dash streaks) and **PERF** (`?quality=perf` or live HUD toggle — shadowless, simplified shaders/meshes while keeping every collision footprint unchanged).
-  - **Measured frame rate:** about `108 FPS` on an RTX 4070 laptop. On integrated Intel graphics, about `55 FPS` in `FULL` mode and `64 FPS` in `PERF` mode.
-- **Booth Visitor Funnel (`10m → 3m → 3s → 10s → 60s`):**
-  - **10 m Attraction & 3 s Curb Onboarding:** Counter-rotating gimbals & gyro core pulse continuously while an illuminated 3-segment curb engraving (`01 // MOVE · 02 // PHASE DASH · 03 // SURVIVE 60 SECONDS`) fades out automatically on the player's first input.
-  - **Non-Blocking `1.1 s` Run-Start & `<200 ms` `R` Instant Restart:** Title Play runs a choreographed gimbal snap and `y = 0` spawn ripple; pressing `R` skips all tweens in 1 frame.
-  - **60-Second Match Arc:** `0:00–0:15` Warmup, `0:15–0:40` Patterns, `0:40–0:60` Overdrive + `50s–60s` gimbal alignment & plumb-weight convergence climax, followed by distinct `STORM CLEARED` (concentric gimbal solve) and `SHIELDS DOWN` (impact freeze, then the ship breaks into 3D shards with a shockwave) outros.
-- **Living Adaptive AI Director (`10 Hz`):** Tracks a 5×5 exponential-decay occupancy heatmap (`3.0 s` half-life) and counters `CORNER CAMPER`, `CENTER HUGGER`, `EDGE SKIRTER`, and `DASH SPAMMER` in plain sight: a violet heatmap of your habits glows on the deck, brackets mark the targeted cells, and a floor callout names the habit and the counter (`CORNER CAMP DETECTED / COUNTER: FLANK BEAM`), alongside elevated Mineral Violet reactions.
-- **Personal Bests & Deterministic Coaching Loop:** Tracks daily booth PBs (`vectorstorm.pb.v1`), awards achievement tags (`NEW PERSONAL BEST`, `STORM SOLVED`, `GHOST STEP`, `BEAM PHASER`, `CLUTCH 3x+`, `UNPREDICTABLE`), and surfaces one prioritized actionable coaching line via `Coaching.ts` on the **Results Scout Report**.
-- **Booth-Ready Operation (`?kiosk=1`, `?perf=1`, `?quality=perf`, `?renderer=2d`):**
-  - `100%` client-side offline static bundle (no CDNs, no remote APIs, no remote audio/sprite files).
-  - Pre-allocated pools (`64` hazards, `256` particles, `32` callouts, `12` audio voices, `12` ink streaks) and upfront `renderer.compile()` for hitch-free restarts.
-  - Idle timeouts (`10 s` abandoned run / paused, `20 s` results, `30 s` title attract mode), `prefers-reduced-motion` reduced-flash support, and a compact 3-letter initials profanity filter.
-  - **Soak-Test HUD (`?perf=1`):** Displays live FPS, p99 frame-time, Chrome JS heap, and WebGL draw/triangle counters cleanly side-by-side without overlapping gameplay.
-  - **Second-Monitor Live Leaderboard (`#/leaderboard`):** Opens in a second same-origin browser window synced offline via `BroadcastChannel('vectorstorm-booth')` (`10 Hz` live telemetry) and `localStorage` (`vectorstorm.scores.v1`), with `Ctrl+Shift+L` (clear today's scores & PB) and `Ctrl+Shift+E` (CSV export).
-- **Original IP & Assets:** Locked palette (`#11151B`, `#E8E3D8`, `#D4F36A`, `#FF654E`, `#A99BCB`, `#E9B85C`) + 6-colour translucent frame glass, procedural WebGL geometry, and a **100% offline 23-file soundscape** made with ElevenLabs (`public/audio/*.mp3`: 3 music tracks that follow the menu, run and Overdrive, 13 sound effects, and 7 AI Director & match-state voice callouts that duck the music, with a `110–132 BPM` procedural Web Audio fallback). The audio files are not covered by the MIT licence: see `public/audio/NOTICE.md`. Zero Riot Games content and zero Cloud9/JetBrains/GRID trademarks.
+Built for the Cloud9 x JetBrains Sky's The Limit Hackathon 2026, Category 3: Event Mini Game.
 
-## Controls
+## How to play
+
+Amber shows where a beam will hit. Red means it is live. Pass close to a beam, or dash straight through it, to raise your score multiplier.
 
 | Action | Input |
 | :--- | :--- |
-| Move | `WASD` / `Arrow Keys` (or toggle **Mouse Follow** on Title) |
-| Phase Dash (`180 ms` i-frames) | `Space` / `Shift` / `Left Click` |
-| Pause menu (Resume / Restart / Quit to Menu) | `Esc` / `P` or the HUD **PAUSE** button |
-| Instant Restart | `R` (disabled while typing initials) |
-| Mute / Unmute | `M` or top-right button |
-| Initials Entry | `A–Z` / `0–9`, `Arrow Keys`, `Backspace`, `Enter` to save, `Esc` to skip |
-| Leaderboard Operator Shortcuts (`#/leaderboard` only) | `Ctrl+Shift+L` (clear today), `Ctrl+Shift+E` (export CSV) |
+| Move | `WASD` or arrow keys |
+| Dash (briefly invulnerable) | `Space`, `Shift` or left click |
+| Pause | `Esc` or `P` |
+| Restart | `R` |
+| Mute | `M` |
 
-## Quick Start & Booth Setup
+## What makes it different
+
+- **An AI Director that shows its work.** It spots four habits: camping in corners, hugging the center, skirting the edge and overusing dash. Your habit lights up on the arena floor, then the Director answers with a pattern made to break it.
+- **Always fair.** Every pattern is checked for an escape route before it can appear.
+- **Trains a real skill.** The results screen shows how many milliseconds early you dodged and gives one tip for the next run.
+- **Ready for a booth.** It plays without Wi-Fi, resets itself between visitors and shows a live leaderboard on a second screen.
+
+The Director uses adaptive rules. It is not machine learning, and no player data leaves the computer.
+
+## Run it locally
+
+You need Node.js 22.
 
 ```bash
 npm ci
-npm test -- --run
-npm run build
-```
-
-For local development:
-```bash
 npm run dev
 ```
 
-For offline booth preview (run `npm ci && npm run build` beforehand while online, then run offline at the booth):
+Run the tests with `npm test -- --run`.
+
+### Booth setup
+
 ```bash
+npm ci
+npm run build
 npm run preview
 ```
 
-Open `http://localhost:4173/?kiosk=1` on the player monitor (or append `?perf=1` for the live frame-time / JS heap soak overlay) and `http://localhost:4173/#/leaderboard` on the spectator monitor (use the exact same origin on both windows).
+Do this once while online. After that, the game runs offline. Open both pages in the same browser:
 
-## Optional Local-Only GRID Profile Extractor
+- **Player screen:** `http://localhost:4173/?kiosk=1`
+- **Second screen:** `http://localhost:4173/#/leaderboard`
 
-The shipped static bundle builds and runs completely standalone from authored timing profiles in `src/data/waveProfiles.json`. To enrich local runs with anonymized aggregate cadence curves extracted offline from the proprietary Sky's The Limit GRID starter archive (stored **outside** this repository):
+On a slower computer, add `?quality=perf` for lighter 3D or `?renderer=2d` for the 2D version. To combine options, join them with `&`, as in `?kiosk=1&quality=perf`.
 
-```bash
-python tools/extract_wave_profiles.py --data-dir ../stl-hackathon-2026-grid-starter
-```
+## How it works
 
-- Streams `.jsonl.zst` supplements in memory (zero decompressed raw files written to disk) and writes only anonymized `< 15 KB` timing/spread curves to `src/data/waveProfiles.local.json`.
-- `src/data/waveProfiles.local.json` is strictly gitignored (`src/data/*.local.json`), optional at build time (`src/data/waveProfileLoader.ts`), and validated against `WaveSchema.ts` before merging. Never commit raw GRID archives or `*.local.json` files.
+Built with TypeScript, React, Three.js and Vite.
 
-## JetBrains Tooling
+| Folder | What it holds |
+| :--- | :--- |
+| `src/engine/` | Game rules, the AI Director and the fairness check |
+| `src/v2/` | 3D graphics |
+| `src/render/` | 2D graphics and sound |
+| `src/components/` | Menus, results and leaderboard |
+| `tests/` | Automated tests |
 
-- **WebStorm:** Primary TypeScript/Vite IDE; `.idea/runConfigurations/` (`Dev Server`, `Vitest Suite`, `Balance Sim 500x`), `.idea/inspectionProfiles/`, and `.idea/codeStyles/` are included.
-- **Rider:** Cross-IDE `.idea/runConfigurations/` verification (`Balance Sim 500x`), replay UI/store implementation, and semantic VCS changelist management (`create_changelist` / `move_changes_to_changelist`).
-- **Junie:** Project guidelines stored in `.junie/guidelines.md`.
+The game rules run at a fixed 60 steps per second, separate from graphics and sound, so the same seed always gives the same storm. This lets one automated test play 500 full games. It found no unfair patterns, and the test bot cleared 42% of its runs.
+
+**Measured speed:** about 108 FPS on an RTX 4070 laptop. On integrated Intel graphics, about 55 FPS at full quality and 64 in performance mode.
+
+## Built with JetBrains tools
+
+- **WebStorm:** main editor for the TypeScript, React and 3D code.
+- **Rider:** used for the personal best and coaching features, and to run the 500-game test.
+- **Junie:** implemented and committed changes under the project rules in [`.junie/guidelines.md`](./.junie/guidelines.md).
+
+Read more in [the AI workflow story](./AI_SHOWCASE.md) and [the methodology](./METHODOLOGY.md).
 
 ## License
 
-MIT — see [LICENSE](./LICENSE).
+The code is under the [MIT License](./LICENSE). The audio was made with ElevenLabs and has its own terms: see the [audio notice](./public/audio/NOTICE.md).

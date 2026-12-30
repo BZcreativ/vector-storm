@@ -1,4 +1,4 @@
-# VECTOR STORM — Methodology & Technical Architecture
+# VECTOR STORM: Methodology & Technical Architecture
 
 ## 1. Solving the Category 3 (Event Mini Game) Problem
 
