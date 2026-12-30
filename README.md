@@ -1,8 +1,8 @@
-# VECTOR STORM V2 — THE SPATIAL INSTRUMENT
+# VECTOR STORM: THE SPATIAL INSTRUMENT
 
-**Built for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026 — Category 3 (Event Mini Game)**
+**Built for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 3 (Event Mini Game)**
 
-VECTOR STORM V2 is a 60-second **procedural 3D survival arcade experience** designed for Cloud9 event booths and instant browser play. Players inhabit **THE SPATIAL INSTRUMENT** — an original kinetic sculpture of counter-rotating dark-metal gimbal rings with inlaid light channels, a central Gyroscopic Storm Core, perimeter monolith piers, and tensioned Mineral-Violet energy filaments above a storm backdrop — while facing an **Adaptive Rule-Based AI Director** that reacts live to movement habits, **shows its read of you on the arena floor**, and generates a motivating post-run **Scout Report**.
+VECTOR STORM is a 60-second **procedural 3D survival arcade experience** designed for Cloud9 event booths and instant browser play. Players inhabit **THE SPATIAL INSTRUMENT** (an original kinetic sculpture of counter-rotating dark-metal gimbal rings with inlaid light channels, a central Gyroscopic Storm Core, perimeter monolith piers, and tensioned Mineral-Violet energy filaments above a storm backdrop) while facing an **Adaptive Rule-Based AI Director** that reacts live to movement habits, **shows its read of you on the arena floor**, and generates a motivating post-run **Scout Report**.
 
 ## Features
 
@@ -10,7 +10,7 @@ VECTOR STORM V2 is a 60-second **procedural 3D survival arcade experience** desi
   - Powered by procedural **Three.js** geometry, six-colour **translucent mineral glass** perimeter rails (`#FF3B30`, `#A855F7`, `#20D6C7`, `#315BFF`) & locked outer Ring 2 segments (`#20E878`, `#FF8A24`) with reactive graze/Overdrive crystal bevel pulses, custom GLSL Fresnel & `fwidth`-antialiased SDF shaders, procedural `PMREMGenerator` studio lighting, and zero external models/HDRIs/textures.
   - **Six Playable Geometric Chambers (`?arena=square|circle|hexagon|triangle|ellipsoid|cone`):** Selectable live on the Title Screen (`01 Square Loom`, `02 Orbital Ring`, `03 Hex Prism`, `04 Delta Apex`, `05 Ellipsoid Vault`, `06 Vortex Cone`) with shared pure boundary & fairness solver math (`src/engine/ArenaShape.ts`) across both 3D and 2D renderers.
   - Runs on the same deterministic 60 Hz simulation (`src/engine/*`), `16×16` escape-path fairness solver, and grounded `y = 0` collision footprints as the Canvas 2D renderer (`?renderer=2d` or automatic WebGL fallback). Beams and Pulse Rings are drawn at their true lethal width.
-  - Supports **FULL** (`PCFShadowMap`, instanced vernier tick ladders, translucent Fresnel membrane sails, 12-slot ink dash streaks) and **PERF** (`?quality=perf` or live HUD toggle — shadowless, simplified shaders/meshes while keeping every collision footprint unchanged).
+  - Supports **FULL** (`PCFShadowMap`, instanced vernier tick ladders, translucent Fresnel membrane sails, 12-slot ink dash streaks) and **PERF** (`?quality=perf` or live HUD toggle; shadowless, with simplified shaders/meshes while keeping every collision footprint unchanged).
   - **Measured frame rate:** about `108 FPS` on an RTX 4070 laptop. On integrated Intel graphics, about `55 FPS` in `FULL` mode and `64 FPS` in `PERF` mode.
 - **Booth Visitor Funnel (`10m → 3m → 3s → 10s → 60s`):**
   - **10 m Attraction & 3 s Curb Onboarding:** Counter-rotating gimbals & gyro core pulse continuously while an illuminated 3-segment curb engraving (`01 // MOVE · 02 // PHASE DASH · 03 // SURVIVE 60 SECONDS`) fades out automatically on the player's first input.
@@ -77,4 +77,4 @@ python tools/extract_wave_profiles.py --data-dir ../stl-hackathon-2026-grid-star
 
 ## License
 
-MIT — see [LICENSE](./LICENSE).
+MIT, see [LICENSE](./LICENSE).
